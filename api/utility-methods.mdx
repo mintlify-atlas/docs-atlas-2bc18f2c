@@ -173,3 +173,264 @@ end)
 - Use this to clean up your request history
 - Useful when you want to start fresh
 - Does not delete log files, only clears in-memory tracking
+
+---
+
+## info()
+
+Displays information about 99's current state, including the number of completed requests and configured custom rules.
+
+### Signature
+
+```lua
+function _99.info(): nil
+```
+
+### Parameters
+
+None
+
+### Returns
+
+`nil`
+
+### Behavior
+
+- Shows the count of previous completed requests
+- Lists all configured custom rules with their names
+- Displays in a centered message window
+
+### Example
+
+```lua
+local _99 = require("99")
+
+vim.keymap.set("n", "<leader>9i", function()
+  _99.info()
+end)
+```
+
+---
+
+## set_model()
+
+Sets the AI model to use for subsequent requests.
+
+### Signature
+
+```lua
+function _99.set_model(model: string): _99
+```
+
+### Parameters
+
+<ParamField path="model" type="string" required>
+  The model identifier to use (provider-specific format)
+</ParamField>
+
+### Returns
+
+The `_99` module (for method chaining)
+
+### Example
+
+```lua
+local _99 = require("99")
+
+-- Set model for OpenCode provider
+_99.set_model("opencode/claude-sonnet-4-5")
+
+-- Set model for Claude provider
+_99.set_model("claude-sonnet-4-5")
+```
+
+---
+
+## get_model()
+
+Returns the currently configured AI model.
+
+### Signature
+
+```lua
+function _99.get_model(): string
+```
+
+### Parameters
+
+None
+
+### Returns
+
+`string` - The current model identifier
+
+### Example
+
+```lua
+local _99 = require("99")
+
+local current_model = _99.get_model()
+print("Current model:", current_model)
+```
+
+---
+
+## set_provider()
+
+Changes the AI provider at runtime. Automatically updates the model to the provider's default.
+
+### Signature
+
+```lua
+function _99.set_provider(provider: _99.Providers.BaseProvider): _99
+```
+
+### Parameters
+
+<ParamField path="provider" type="_99.Providers.BaseProvider" required>
+  The provider instance to use
+</ParamField>
+
+### Returns
+
+The `_99` module (for method chaining)
+
+### Example
+
+```lua
+local _99 = require("99")
+
+-- Switch to Claude Code provider
+_99.set_provider(_99.Providers.ClaudeCodeProvider)
+
+-- Switch to OpenCode provider
+_99.set_provider(_99.Providers.OpenCodeProvider)
+```
+
+---
+
+## get_provider()
+
+Returns the currently configured AI provider.
+
+### Signature
+
+```lua
+function _99.get_provider(): _99.Providers.BaseProvider
+```
+
+### Parameters
+
+None
+
+### Returns
+
+`_99.Providers.BaseProvider` - The current provider instance
+
+### Example
+
+```lua
+local _99 = require("99")
+
+local provider = _99.get_provider()
+local provider_name = provider._get_provider_name()
+print("Current provider:", provider_name)
+```
+
+---
+
+## add_md_file()
+
+Adds a markdown file pattern to the list of files automatically included with requests.
+
+### Signature
+
+```lua
+function _99.add_md_file(md: string): _99
+```
+
+### Parameters
+
+<ParamField path="md" type="string" required>
+  Filename pattern to look for (e.g., "AGENT.md")
+</ParamField>
+
+### Returns
+
+The `_99` module (for method chaining)
+
+### Behavior
+
+When a request is made from `/foo/bar/baz.lua`, 99 will look for the specified file in:
+- `/foo/bar/AGENT.md`
+- `/foo/AGENT.md`
+
+And automatically include it in the context sent to the AI.
+
+### Example
+
+```lua
+local _99 = require("99")
+
+_99.add_md_file("PROJECT.md")
+  :add_md_file("CONTEXT.md")
+```
+
+---
+
+## rm_md_file()
+
+Removes a markdown file pattern from the auto-include list.
+
+### Signature
+
+```lua
+function _99.rm_md_file(md: string): _99
+```
+
+### Parameters
+
+<ParamField path="md" type="string" required>
+  Filename pattern to remove
+</ParamField>
+
+### Returns
+
+The `_99` module (for method chaining)
+
+### Example
+
+```lua
+local _99 = require("99")
+
+_99.rm_md_file("AGENT.md")
+```
+
+---
+
+## Log Level Constants
+
+99 exports log level constants for configuring the logger.
+
+### Constants
+
+```lua
+_99.DEBUG   -- Most verbose logging
+_99.INFO    -- Informational messages
+_99.WARN    -- Warning messages
+_99.ERROR   -- Error messages
+_99.FATAL   -- Critical errors only
+```
+
+### Example
+
+```lua
+local _99 = require("99")
+
+_99.setup({
+  logger = {
+    level = _99.DEBUG,
+    path = "/tmp/99.log"
+  }
+})
+```
