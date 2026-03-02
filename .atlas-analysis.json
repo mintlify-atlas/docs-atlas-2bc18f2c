@@ -1,0 +1,124 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "99",
+  "projectDescription": "AI-powered Neovim plugin that augments programming with agentic workflows for code search, replacement, and exploration",
+  "theme": "aspen",
+  "primaryColor": "#9999FF",
+  "lightColor": null,
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "core-concepts/operations",
+              "core-concepts/providers",
+              "core-concepts/completions",
+              "core-concepts/rules"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/configuration",
+              "guides/keybindings",
+              "guides/search-workflow",
+              "guides/visual-workflow",
+              "guides/vibe-workflow",
+              "guides/debugging"
+            ]
+          },
+          {
+            "group": "Extensions",
+            "pages": [
+              "extensions/worker",
+              "extensions/telescope",
+              "extensions/fzf-lua"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Core API",
+            "pages": [
+              "api/setup",
+              "api/search",
+              "api/visual",
+              "api/vibe",
+              "api/utility-methods"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "api/options",
+              "api/logger-options",
+              "api/completion-options",
+              "api/inflight-options"
+            ]
+          },
+          {
+            "group": "Extensions API",
+            "pages": [
+              "api/extensions/worker",
+              "api/extensions/telescope",
+              "api/extensions/fzf-lua"
+            ]
+          },
+          {
+            "group": "Types",
+            "pages": [
+              "api/types/opts",
+              "api/types/providers",
+              "api/types/rules"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "AI-powered code search across projects",
+    "Visual selection replacement with AI",
+    "Vibe sessions for exploratory coding",
+    "Multiple AI provider support (OpenCode, Claude, Cursor, Gemini)",
+    "Rule-based completions with # and @ syntax",
+    "Worker extension for task tracking",
+    "Telescope and fzf-lua integrations",
+    "Request history and logging"
+  ],
+  "publicApiSurface": [
+    "require('99').setup(opts)",
+    "require('99').search(opts)",
+    "require('99').visual(opts)",
+    "require('99').vibe(opts)",
+    "require('99').open()",
+    "require('99').view_logs()",
+    "require('99').stop_all_requests()",
+    "require('99').clear_previous_requests()",
+    "require('99').Extensions.Worker.set_work(opts)",
+    "require('99').Extensions.Worker.search()",
+    "require('99').Providers.OpenCodeProvider",
+    "require('99').Providers.ClaudeCodeProvider",
+    "require('99').Providers.CursorAgentProvider",
+    "require('99').Providers.GeminiCLIProvider",
+    "require('99.extensions.telescope').select_model()",
+    "require('99.extensions.telescope').select_provider()",
+    "require('99.extensions.fzf_lua').select_model()",
+    "require('99.extensions.fzf_lua').select_provider()"
+  ]
+}
