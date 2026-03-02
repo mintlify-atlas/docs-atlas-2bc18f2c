@@ -1,0 +1,148 @@
+---
+title: "_99.Options"
+description: "Main configuration type for the 99 plugin"
+---
+
+The main configuration object passed to `_99.setup()`. All fields are optional.
+
+## Fields
+
+<ParamField path="logger" type="_99.Logger.Options">
+  Logger configuration for debugging and tracing requests. See [Logger Options](/api/logger-options) for details.
+
+  ```lua
+  local cwd = vim.uv.cwd()
+  local basename = vim.fs.basename(cwd)
+  _99.setup({
+    logger = {
+      level = _99.DEBUG,
+      path = "/tmp/" .. basename .. ".99.debug",
+      print_on_error = true,
+    },
+  })
+  ```
+</ParamField>
+
+<ParamField path="model" type="string">
+  The AI model to use for requests. If not specified, the provider's default model is used.
+
+  ```lua
+  _99.setup({
+    model = "claude-sonnet-4-5",
+  })
+  ```
+</ParamField>
+
+<ParamField path="provider" type="_99.Providers.BaseProvider">
+  The AI CLI provider to use. Defaults to `OpenCodeProvider` if not specified.
+
+  Available providers:
+  - `_99.Providers.OpenCodeProvider` (default) - uses `opencode` CLI
+  - `_99.Providers.ClaudeCodeProvider` - uses `claude` CLI
+  - `_99.Providers.CursorAgentProvider` - uses `cursor-agent` CLI
+  - `_99.Providers.GeminiCLIProvider` - uses `gemini` CLI
+
+  ```lua
+  _99.setup({
+    provider = _99.Providers.ClaudeCodeProvider,
+  })
+  ```
+</ParamField>
+
+<ParamField path="in_flight_options" type="_99.InFlight.Opts">
+  Configuration for the in-flight request spinner window. See [InFlight Options](/api/inflight-options) for details.
+</ParamField>
+
+<ParamField path="completion" type="_99.Completion">
+  Configuration for prompt buffer completions (`#rules` and `@files`). See [Completion Options](/api/completion-options) for details.
+
+  ```lua
+  _99.setup({
+    completion = {
+      custom_rules = {
+        "scratch/custom_rules/",
+      },
+      files = {
+        max_file_size = 102400,
+        exclude = { ".env", "node_modules" },
+      },
+      source = "cmp",
+    },
+  })
+  ```
+</ParamField>
+
+<ParamField path="md_files" type="string[]">
+  List of markdown files to auto-discover and include based on the location of the originating request.
+
+  The system searches upward from the current file to the project root (based on `cwd`).
+
+  ```lua
+  _99.setup({
+    md_files = {
+      "AGENT.md",
+    },
+  })
+  ```
+
+  If you are at `/foo/bar/baz.lua`, the system will look for:
+  - `/foo/bar/AGENT.md`
+  - `/foo/AGENT.md`
+</ParamField>
+
+<ParamField path="tmp_dir" type="string">
+  Directory for temporary files generated during 99 operations. Defaults to `"./tmp"`.
+
+  <Warning>
+    When setting this to a path outside the project CWD, tools like OpenCode and Claude Code may have permission issues. Refer to their documentation to resolve:
+    - [OpenCode permissions](https://opencode.ai/docs/permissions/#external-directories)
+    - [Claude Code permissions](https://code.claude.com/docs/en/permissions#read-and-edit)
+  </Warning>
+
+  ```lua
+  _99.setup({
+    tmp_dir = "./tmp",
+  })
+  ```
+</ParamField>
+
+<ParamField path="display_errors" type="boolean" default="false">
+  Whether to display errors in the UI.
+</ParamField>
+
+<ParamField path="auto_add_skills" type="boolean">
+  Whether to automatically add skills from configured directories.
+</ParamField>
+
+## Example
+
+```lua
+local _99 = require("99")
+local cwd = vim.uv.cwd()
+local basename = vim.fs.basename(cwd)
+
+_99.setup({
+  provider = _99.Providers.ClaudeCodeProvider,
+  logger = {
+    level = _99.DEBUG,
+    path = "/tmp/" .. basename .. ".99.debug",
+    print_on_error = true,
+  },
+  tmp_dir = "./tmp",
+  completion = {
+    custom_rules = {
+      "scratch/custom_rules/",
+    },
+    files = {
+      enabled = true,
+      max_file_size = 102400,
+      max_files = 5000,
+      exclude = { ".env", ".env.*", "node_modules", ".git" },
+    },
+    source = "cmp",
+  },
+  md_files = {
+    "AGENT.md",
+  },
+})
+```

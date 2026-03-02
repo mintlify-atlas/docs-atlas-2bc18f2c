@@ -1,0 +1,164 @@
+---
+title: Worker API
+description: Persistent work tracking and management API for the 99 Neovim plugin
+---
+
+A persistent way to keep track of work items. The Worker API allows you to set work descriptions and search for what needs to be done to complete your current work item.
+
+## Overview
+
+The Worker extension provides a focused workflow for managing a single work item at a time. It integrates with git and search functionality to help track progress and find remaining tasks.
+
+## Functions
+
+### set_work
+
+```lua
+function set_work(opts?: _99.WorkOpts): nil
+```
+
+Sets the work description for the project. If `opts.description` is provided, the work is set immediately without prompting. Otherwise, opens an input capture window.
+
+<ParamField path="opts" type="_99.WorkOpts | nil">
+  Optional configuration for setting work
+  
+  <ParamField path="opts.description" type="string | nil">
+    The work description. If provided, no input capture window will be shown.
+  </ParamField>
+</ParamField>
+
+**Example:**
+
+```lua
+local worker = require("99.extensions.work.worker")
+
+-- Set work with automatic prompt
+worker.set_work()
+
+-- Set work with description directly
+worker.set_work({
+  description = "Implement user authentication with OAuth2"
+})
+```
+
+### search
+
+```lua
+function search(): nil
+```
+
+Uses the 99 search functionality to find what is left to be done for the current work item. Requires that `set_work` has been called first.
+
+The search includes an automatically generated prompt that:
+- Reviews git diffs (staged and unstaged)
+- Analyzes commits not yet pushed
+- Identifies remaining changes needed
+- Reports potential bugs
+- Suggests running tests if available
+
+**Example:**
+
+```lua
+local worker = require("99.extensions.work.worker")
+
+-- First set the work
+worker.set_work({ description = "Add JWT token validation" })
+
+-- Then search for what's left to do
+worker.search()
+```
+
+**Throws:**
+- Assertion error if `set_work` has not been called
+
+### vibe
+
+```lua
+function vibe(): nil
+```
+
+Similar to `search()`, but uses the 99 vibe functionality instead. Requires that `set_work` has been called first.
+
+**Example:**
+
+```lua
+local worker = require("99.extensions.work.worker")
+
+worker.set_work({ description = "Refactor database layer" })
+worker.vibe()
+```
+
+**Throws:**
+- Assertion error if `set_work` has not been called
+
+### update_work
+
+```lua
+function update_work(): nil
+```
+
+Opens an input capture window with the current work description, allowing you to edit it. The existing work description is pre-populated in the window.
+
+**Example:**
+
+```lua
+local worker = require("99.extensions.work.worker")
+
+worker.update_work()
+```
+
+### craft_prompt
+
+```lua
+function craft_prompt(worker: _99.Extensions.Worker): string
+```
+
+Generates the prompt used for search and vibe operations. This function can be overridden to customize the prompt format.
+
+<ParamField path="worker" type="_99.Extensions.Worker" required>
+  The worker instance containing the current work item
+</ParamField>
+
+**Returns:** A formatted string containing the work description and checklist
+
+**Example:**
+
+```lua
+local worker = require("99.extensions.work.worker")
+
+-- Override the default prompt
+worker.craft_prompt = function(w)
+  return string.format(
+    "Complete this task: %s\n\nFocus on code quality and tests.",
+    w.current_work_item
+  )
+end
+
+worker.search()
+```
+
+## Fields
+
+### current_work_item
+
+```lua
+worker.current_work_item: string | nil
+```
+
+The currently set work item description. This is hydrated from disk when needed and persisted across sessions.
+
+### last_work_search
+
+```lua
+worker.last_work_search: any
+```
+
+Reference to the last search or vibe operation performed. Cleared when `set_work` is called.
+
+## Work Item Persistence
+
+Work items are automatically persisted to a temporary file in the project's 99 directory. The work description is:
+- Saved automatically when set via `set_work()` or `update_work()`
+- Loaded automatically when calling `search()` or `vibe()`
+- Preserved across Neovim sessions
+- Cleared when `set_work()` is called with a new description

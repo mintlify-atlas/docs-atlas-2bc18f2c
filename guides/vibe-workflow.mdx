@@ -1,0 +1,356 @@
+---
+title: Vibe Workflow
+description: How to use vibe sessions in 99
+---
+
+## Overview
+
+Vibe sessions provide a collaborative AI workflow where you describe high-level work and the AI helps you find relevant locations and actions. Results are returned in your quickfix list.
+
+<Note>
+Vibe is similar to search but optimized for exploratory work sessions and broader context.
+</Note>
+
+## Basic Usage
+
+<Steps>
+  <Step title="Start a vibe session">
+    Call the vibe function:
+    ```lua
+    vim.keymap.set("n", "<leader>9b", function()
+      _99.vibe()
+    end)
+    ```
+  </Step>
+  
+  <Step title="Describe your work">
+    A prompt buffer will open. Describe what you're working on:
+    - "I'm adding OAuth authentication"
+    - "I need to refactor the database layer"
+    - "I'm debugging performance issues"
+    - "I want to add logging throughout the app"
+  </Step>
+  
+  <Step title="Review suggestions">
+    The AI will:
+    - Analyze your codebase
+    - Identify relevant locations
+    - Suggest actions and next steps
+    - Populate your quickfix list with results
+  </Step>
+  
+  <Step title="Navigate and act">
+    Use the quickfix list to navigate:
+    - `:cnext` / `:cprevious` to move between locations
+    - `<CR>` to jump to a location
+    - Review AI suggestions for each location
+  </Step>
+</Steps>
+
+## Vibe Implementation
+
+From `lua/99/ops/vibe.lua:8-23`, vibe sessions create quickfix entries:
+
+```lua
+local function finish_vibe(context, response)
+  local qf_list = QFixHelpers.create_qfix_entries(response)
+  context.data = {
+    type = "vibe",
+    qfix_items = qf_list,
+    response = response,
+  }
+
+  if #qf_list > 0 then
+    require("99").open_qfix_for_request(context)
+  else
+    vim.notify("No search results found", vim.log.levels.INFO)
+  end
+end
+```
+
+<Note>
+Vibe uses the same quickfix infrastructure as search but with different prompting strategies.
+</Note>
+
+## Differences from Search
+
+| Feature | Search | Vibe |
+|---------|--------|------|
+| **Purpose** | Find specific items | Explore and plan work |
+| **Prompt Style** | Specific queries | High-level descriptions |
+| **Use Case** | "Find all auth bugs" | "I'm working on auth" |
+| **Context** | Narrower, focused | Broader, exploratory |
+| **Output** | Precise locations | Suggestions + locations |
+
+## Advanced Usage
+
+### Persistent Work Sessions
+
+Use the Worker extension for persistent vibe sessions:
+
+```lua
+local Worker = require("99.extensions.work.worker")
+
+-- Set your current work
+Worker.set_work({
+  description = "Implementing user authentication system"
+})
+
+-- Search for what's left to do
+Worker.search()
+```
+
+The Worker extension:
+- Tracks your work description
+- Uses vibe to find remaining tasks
+- Helps you stay focused on your goal
+
+<Note>
+Worker is where most future development focus will go. It will eventually integrate with worktrees for seamless context switching.
+</Note>
+
+### Pre-defined Vibe Sessions
+
+Create keybindings for common work patterns:
+
+```lua
+-- Feature development
+vim.keymap.set("n", "<leader>9f", function()
+  _99.vibe({
+    additional_prompt = "I'm adding a new feature for user profiles. Show me relevant files and suggest implementation steps."
+  })
+end)
+
+-- Bug investigation
+vim.keymap.set("n", "<leader>9g", function()
+  _99.vibe({
+    additional_prompt = "I'm investigating slow database queries. Find performance bottlenecks."
+  })
+end)
+
+-- Refactoring session
+vim.keymap.set("n", "<leader>9r", function()
+  _99.vibe({
+    additional_prompt = "I'm refactoring the API layer to use TypeScript. What needs to change?"
+  })
+end)
+```
+
+### With Custom Rules
+
+Add domain-specific context to vibe sessions:
+
+```lua
+_99.vibe({
+  additional_prompt = "I'm deploying to Cloudflare Workers",
+  additional_rules = {
+    { name = "cloudflare", path = "~/rules/cloudflare/SKILL.md" },
+    { name = "deployment", path = "~/rules/deployment/SKILL.md" }
+  }
+})
+```
+
+## Vibe Options
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `additional_prompt` | `string \| nil` | Skip prompt input and use this string |
+| `additional_rules` | `_99.Agents.Rule[] \| nil` | Inject custom rules into the request |
+
+From `lua/99/init.lua:315-325`:
+
+```lua
+function _99.vibe(opts)
+  local o = process_opts(opts)
+  local context = Prompt.vibe(_99_state)
+  if o.additional_prompt then
+    context.user_prompt = o.additional_prompt
+    ops.vibe(context, o)
+  else
+    capture_prompt(ops.vibe, "Vibe", context, o)
+  end
+  return context.xid
+end
+```
+
+## Opening Previous Vibe Sessions
+
+View results from previous vibe sessions:
+
+```lua
+vim.keymap.set("n", "<leader>9o", function()
+  _99.open()
+end)
+```
+
+From `lua/99/init.lua:294-311`, this opens a selection window where you can choose any previous vibe session to re-open its quickfix list.
+
+## Error Handling
+
+From `lua/99/ops/vibe.lua:51-64`, vibe handles three statuses:
+
+<Tabs>
+  <Tab title="Cancelled">
+    ```lua
+    if status == "cancelled" then
+      logger:debug("request cancelled for search")
+    end
+    ```
+    User stopped the request.
+  </Tab>
+  
+  <Tab title="Failed">
+    ```lua
+    elseif status == "failed" then
+      logger:error(
+        "request failed for search",
+        "error response",
+        response or "no response provided"
+      )
+    end
+    ```
+    Check logs with `:lua require("99").view_logs()`.
+  </Tab>
+  
+  <Tab title="Success">
+    ```lua
+    elseif status == "success" then
+      finish_vibe(context, response)
+      context._99:sync()
+    end
+    ```
+    Results loaded into quickfix.
+  </Tab>
+</Tabs>
+
+## Completions in Prompt Buffer
+
+Vibe sessions support the same completions as search:
+
+### Rules Completion (`#`)
+
+```
+I'm working on authentication #security #oauth
+```
+
+### File Completion (`@`)
+
+```
+I need to refactor @src/auth.lua and @src/session.lua
+```
+
+## Worker Extension Deep Dive
+
+The Worker extension provides a persistent way to track work:
+
+### Set Work
+
+```lua
+local Worker = require("99.extensions.work.worker")
+
+Worker.set_work({
+  description = "Adding webhooks support"
+})
+```
+
+If you don't provide a description, 99 will prompt you for one.
+
+### Search Work
+
+```lua
+Worker.search()
+```
+
+This uses `_99.search` internally to find what's left to complete your work.
+
+<Note>
+Future versions will integrate Worker with worktrees, allowing you to:
+- Swap between different work contexts
+- Track multiple concurrent tasks
+- Persist work state across sessions
+</Note>
+
+## Example Workflows
+
+### Feature Development Session
+
+<Steps>
+  <Step title="Set your work">
+    ```lua
+    require("99.extensions.work.worker").set_work({
+      description = "Implementing user notifications"
+    })
+    ```
+  </Step>
+  
+  <Step title="Start vibe session">
+    ```lua
+    _99.vibe()
+    ```
+    Prompt: "What files do I need to modify for user notifications?"
+  </Step>
+  
+  <Step title="Review suggestions">
+    Navigate quickfix list with `:cnext`
+  </Step>
+  
+  <Step title="Check remaining work">
+    ```lua
+    require("99.extensions.work.worker").search()
+    ```
+  </Step>
+</Steps>
+
+### Migration Planning
+
+```lua
+_99.vibe({
+  additional_prompt = [[
+I'm migrating from REST to GraphQL. Find:
+- Current REST endpoints
+- Data models that need GraphQL schemas
+- Frontend code that needs updating
+  ]]
+})
+```
+
+### Architecture Review
+
+```lua
+_99.vibe({
+  additional_prompt = [[
+I want to understand the architecture of this codebase.
+Show me:
+- Entry points
+- Main modules and their responsibilities
+- Data flow patterns
+  ]]
+})
+```
+
+## Tips and Best Practices
+
+<Note>
+**Vibe Session Tips:**
+- Describe your intent, not just what you're looking for
+- Think in terms of "I'm working on X" not "find Y"
+- Use vibe for exploration, search for precision
+- Combine with Worker extension for persistent context
+- Reference related files with `@` for better context
+</Note>
+
+<Warning>
+Vibe sessions may take longer than search for large codebases, as they analyze broader context.
+</Warning>
+
+## Programmatic Usage
+
+Track vibe sessions with the returned trace ID:
+
+```lua
+local xid = _99.vibe({
+  additional_prompt = "I'm optimizing performance"
+})
+
+print("Vibe session ID:", xid)
+```

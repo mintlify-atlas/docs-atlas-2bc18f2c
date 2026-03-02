@@ -1,0 +1,207 @@
+---
+title: Operations
+description: Understanding 99's core operations for interacting with AI
+---
+
+99 provides three primary operations for interacting with AI models. Each operation serves a different purpose in your workflow.
+
+## Visual Operation
+
+The visual operation works on a selected range of code, allowing the AI to modify or rewrite specific sections.
+
+### How It Works
+
+When you trigger a visual operation:
+
+1. 99 marks the top and bottom of your selection using Neovim marks
+2. Creates a prompt with your selected code and instruction
+3. Displays status indicators at the top and bottom of the selection
+4. Replaces the selection with the AI's response when complete
+
+### Code Reference
+
+The implementation can be found in `lua/99/ops/over-range.lua:15`.
+
+```lua
+local function over_range(context, opts)
+  opts = opts or {}
+  local logger = context.logger:set_area("visual")
+
+  local data = context:visual_data()
+  local range = data.range
+  local top_mark = Mark.mark_above_range(range)
+  local bottom_mark = Mark.mark_point(range.buffer, range.end_)
+```
+
+### Usage
+
+<Steps>
+  <Step title="Select code">
+    Enter visual mode and select the code you want to modify
+  </Step>
+  <Step title="Provide instruction">
+    Call the visual operation with your prompt, e.g., "refactor this to use async/await"
+  </Step>
+  <Step title="Review changes">
+    The selected code will be replaced with the AI's implementation
+  </Step>
+</Steps>
+
+<Warning>
+  Do not modify or delete the original selection while the request is processing. The marks will become invalid and the operation will fail.
+</Warning>
+
+## Search Operation
+
+The search operation performs semantic code search across your codebase, returning results in a quickfix list.
+
+### How It Works
+
+When you trigger a search:
+
+1. 99 sends your search query to the AI with codebase context
+2. The AI analyzes your code semantically (not just text matching)
+3. Results are parsed into quickfix entries
+4. The quickfix window opens automatically if results are found
+
+### Code Reference
+
+Implemented in `lua/99/ops/search.lua:27`:
+
+```lua
+local function search(context, opts)
+  opts = opts or {}
+
+  local logger = context.logger:set_area("search")
+  logger:debug("search", "with opts", opts.additional_prompt)
+
+  local prompt, refs =
+    make_prompt(context, context._99.prompts.prompts.semantic_search(), opts)
+
+  context:add_prompt_content(prompt)
+  context:add_references(refs)
+```
+
+### Quickfix Integration
+
+When search completes successfully:
+
+```lua
+local function create_search_locations(context, response)
+  local qf_list = QFixHelpers.create_qfix_entries(response)
+  context.data = {
+    type = "search",
+    qfix_items = qf_list,
+    response = response,
+  }
+
+  if #qf_list > 0 then
+    require("99").open_qfix_for_request(context)
+  else
+    vim.notify("No search results found", vim.log.levels.INFO)
+  end
+end
+```
+
+<Info>
+  Search results are semantic, not just text matches. The AI understands context, making it more powerful than grep or ripgrep for architectural questions.
+</Info>
+
+## Vibe Operation
+
+The vibe operation is similar to search but focuses on finding code by "feeling" or high-level concepts rather than specific patterns.
+
+### How It Works
+
+Vibe search is implemented in `lua/99/ops/vibe.lua:33`:
+
+```lua
+local function vibe(context, opts)
+  opts = opts or {}
+
+  local logger = context.logger:set_area("vibe")
+  logger:debug("vibe", "with opts", opts.additional_prompt)
+
+  local prompt, refs =
+    make_prompt(context, context._99.prompts.prompts.vibe(), opts)
+
+  context:add_prompt_content(prompt)
+  context:add_references(refs)
+```
+
+### Differences from Search
+
+- **Search**: "Find where we handle authentication errors"
+- **Vibe**: "Show me code that feels like it might be causing performance issues"
+
+Both operations return quickfix lists, but vibe is optimized for exploratory, concept-based queries.
+
+### Example Queries
+
+<CodeGroup>
+```text Search Query
+Find all database transaction handlers
+```
+
+```text Vibe Query
+Show me areas of the code that might have race conditions
+```
+</CodeGroup>
+
+## Operation States
+
+All operations follow a state machine:
+
+```lua
+--- @alias _99.Prompt.State "ready" | "requesting" | "failed" | "success" | "cancelled"
+```
+
+### State Transitions
+
+<Steps>
+  <Step title="ready">
+    Initial state when operation is created
+  </Step>
+  <Step title="requesting">
+    Operation is actively communicating with AI provider
+  </Step>
+  <Step title="success">
+    Operation completed successfully
+  </Step>
+  <Step title="failed">
+    Operation encountered an error
+  </Step>
+  <Step title="cancelled">
+    User cancelled the operation before completion
+  </Step>
+</Steps>
+
+## Observer Pattern
+
+All operations use an observer pattern for handling lifecycle events:
+
+```lua
+context:start_request(make_observer(context, function(status, response)
+  if status == "cancelled" then
+    logger:debug("request cancelled for search")
+  elseif status == "failed" then
+    logger:error("request failed for search", "error response", response)
+  elseif status == "success" then
+    create_search_locations(context, response)
+    context._99:sync()
+  end
+end))
+```
+
+This allows consistent error handling and cleanup across all operation types.
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Providers" icon="server" href="/core-concepts/providers">
+    Learn about AI provider integration
+  </Card>
+  <Card title="Completions" icon="at" href="/core-concepts/completions">
+    Use # and @ for context injection
+  </Card>
+</CardGroup>

@@ -1,0 +1,298 @@
+---
+title: Visual Workflow
+description: How to use visual selection replacement in 99
+---
+
+## Overview
+
+The visual workflow allows you to select code in visual mode and replace it with AI-generated code based on your prompt.
+
+<Warning>
+You must be in visual mode when triggering this operation. Using an old visual selection may cause unexpected behavior. Mode checking will be added in a future release.
+</Warning>
+
+## Basic Usage
+
+<Steps>
+  <Step title="Enter visual mode">
+    Select the code you want to replace:
+    - `v` for character-wise visual mode
+    - `V` for line-wise visual mode
+    - `<C-v>` for block-wise visual mode
+  </Step>
+  
+  <Step title="Trigger visual operation">
+    Call the visual function:
+    ```lua
+    vim.keymap.set("v", "<leader>9v", function()
+      _99.visual()
+    end)
+    ```
+  </Step>
+  
+  <Step title="Enter your prompt">
+    A prompt buffer will open. Describe what you want:
+    - "Refactor this to use async/await"
+    - "Add error handling"
+    - "Optimize this algorithm"
+    - "Add comments explaining the logic"
+  </Step>
+  
+  <Step title="Watch the replacement">
+    99 will:
+    - Show "Implementing" status markers above and below your selection
+    - Stream progress updates (if configured)
+    - Replace your selection with the AI-generated code
+  </Step>
+</Steps>
+
+## Implementation Details
+
+### Mark-Based Replacement
+
+From `lua/99/ops/over-range.lua:19-24`, the visual operation uses marks to track your selection:
+
+```lua
+local top_mark = Mark.mark_above_range(range)
+local bottom_mark = Mark.mark_point(range.buffer, range.end_)
+context.marks.top_mark = top_mark
+context.marks.bottom_mark = bottom_mark
+```
+
+<Note>
+Marks ensure 99 can still replace the correct location even if your buffer changes during the request.
+</Note>
+
+### Status Indicators
+
+From `lua/99/ops/over-range.lua:34-45`, visual mode shows status:
+
+```lua
+local display_ai_status = context._99.ai_stdout_rows > 1
+local top_status = RequestStatus.new(
+  250,
+  context._99.ai_stdout_rows or 1,
+  "Implementing",
+  top_mark
+)
+local bottom_status = RequestStatus.new(250, 1, "Implementing", bottom_mark)
+
+top_status:start()
+bottom_status:start()
+```
+
+You'll see "Implementing" markers above and below your selection while the AI processes your request.
+
+### Replacement Logic
+
+From `lua/99/ops/over-range.lua:66-92`, the replacement happens on success:
+
+```lua
+if status == "success" then
+  local valid = top_mark:is_valid() and bottom_mark:is_valid()
+  if not valid then
+    logger:fatal(
+      "the original visual_selection has been destroyed. You cannot delete the original visual selection during a request"
+    )
+    return
+  end
+
+  if vim.trim(response) == "" then
+    print("response was empty, visual replacement aborted")
+    return
+  end
+
+  local new_range = Range.from_marks(top_mark, bottom_mark)
+  local lines = vim.split(response, "\n")
+  table.insert(lines, 1, "")
+  new_range:replace_text(lines)
+end
+```
+
+<Warning>
+**Critical:** Do not delete the original visual selection while a request is in progress. This will cause the replacement to fail.
+</Warning>
+
+## Advanced Usage
+
+### Pre-defined Transformations
+
+Create keybindings for common transformations:
+
+```lua
+-- Add error handling
+vim.keymap.set("v", "<leader>9e", function()
+  _99.visual({
+    additional_prompt = "Add comprehensive error handling to this code"
+  })
+end)
+
+-- Add tests
+vim.keymap.set("v", "<leader>9t", function()
+  _99.visual({
+    additional_prompt = "Generate unit tests for this function"
+  })
+end)
+
+-- Refactor to async
+vim.keymap.set("v", "<leader>9a", function()
+  _99.visual({
+    additional_prompt = "Refactor this code to use async/await"
+  })
+end)
+
+-- Add documentation
+vim.keymap.set("v", "<leader>9c", function()
+  _99.visual({
+    additional_prompt = "Add detailed comments and documentation"
+  })
+end)
+```
+
+### With Custom Rules
+
+Inject additional context:
+
+```lua
+vim.keymap.set("v", "<leader>9r", function()
+  _99.visual({
+    additional_prompt = "Refactor following our project conventions",
+    additional_rules = {
+      { name = "conventions", path = "~/rules/project-conventions/SKILL.md" }
+    }
+  })
+end)
+```
+
+## Visual Operation Options
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `additional_prompt` | `string \| nil` | Skip prompt input and use this string |
+| `additional_rules` | `_99.Agents.Rule[] \| nil` | Inject custom rules into the request |
+
+From `lua/99/init.lua:355-365`:
+
+```lua
+function _99.visual(opts)
+  opts = process_opts(opts)
+  local context = Prompt.visual(_99_state)
+  if opts.additional_prompt then
+    context.user_prompt = opts.additional_prompt
+    ops.over_range(context, opts)
+  else
+    capture_prompt(ops.over_range, "Visual", context, opts)
+  end
+  return context.xid
+end
+```
+
+## Streaming Output
+
+From `lua/99/ops/over-range.lua:94-99`, visual mode supports streaming:
+
+```lua
+on_stdout = function(line)
+  if display_ai_status then
+    top_status:push(line)
+  end
+end
+```
+
+If `ai_stdout_rows > 1` is configured, you'll see the AI's output streamed above your selection in real-time.
+
+## Error Handling
+
+The visual operation handles three completion statuses:
+
+<Tabs>
+  <Tab title="Cancelled">
+    Request was stopped by the user:
+    ```lua
+    if status == "cancelled" then
+      logger:debug("request cancelled for visual selection, removing marks")
+    end
+    ```
+    Marks are cleaned up automatically.
+  </Tab>
+  
+  <Tab title="Failed">
+    Request encountered an error:
+    ```lua
+    elseif status == "failed" then
+      logger:error(
+        "request failed for visual_selection",
+        "error response",
+        response or "no response provided"
+      )
+    end
+    ```
+    Check logs with `:lua require("99").view_logs()`.
+  </Tab>
+  
+  <Tab title="Success">
+    Code is replaced successfully:
+    - Validates marks are still valid
+    - Checks response is not empty
+    - Replaces the range with new code
+    - Syncs state to disk
+  </Tab>
+</Tabs>
+
+## Tips and Best Practices
+
+<Note>
+**Visual Selection Tips:**
+- Select complete logical units (functions, blocks, statements)
+- Be specific in your prompts about what should change
+- Use line-wise visual mode (`V`) for cleaner replacements
+- Review the replacement before accepting it
+</Note>
+
+<Warning>
+**Common Pitfalls:**
+- Don't delete the selection while request is running
+- Don't switch buffers during the request
+- Ensure you're in visual mode before triggering
+- Empty responses abort the replacement
+</Warning>
+
+## Example Workflows
+
+### Refactor Function
+
+1. Select function with `Vap` (visual line + around paragraph)
+2. Trigger `<leader>9v`
+3. Prompt: "Refactor to use early returns and reduce nesting"
+
+### Add Type Annotations
+
+1. Select function signature with `V`
+2. Trigger `<leader>9v`
+3. Prompt: "Add TypeScript type annotations"
+
+### Optimize Algorithm
+
+1. Select loop with `V}` (visual line + to closing brace)
+2. Trigger `<leader>9v`
+3. Prompt: "Optimize this for better time complexity"
+
+### Convert Style
+
+1. Select class with `V][` (visual line + to next section)
+2. Trigger `<leader>9v`
+3. Prompt: "Convert from class-based to functional style"
+
+## Programmatic Usage
+
+Track visual replacements with the returned trace ID:
+
+```lua
+local xid = _99.visual({
+  additional_prompt = "Add null checks"
+})
+
+print("Visual request ID:", xid)
+```
+
+Use the trace ID to query logs or track request status.

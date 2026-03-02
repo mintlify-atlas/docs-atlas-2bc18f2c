@@ -1,0 +1,244 @@
+---
+title: Configuration
+description: Complete configuration guide for 99 Neovim plugin
+---
+
+## Basic Setup
+
+Install and configure 99 in your Neovim configuration:
+
+```lua
+{
+  "ThePrimeagen/99",
+  config = function()
+    local _99 = require("99")
+    _99.setup({})
+  end,
+}
+```
+
+## Configuration Options
+
+### Provider Configuration
+
+99 supports multiple AI CLI backends. Set the `provider` option to switch between them:
+
+<Tabs>
+  <Tab title="OpenCode (Default)">
+    ```lua
+    _99.setup({
+      provider = _99.Providers.OpenCodeProvider,
+      model = "opencode/claude-sonnet-4-5",
+    })
+    ```
+  </Tab>
+  <Tab title="Claude Code">
+    ```lua
+    _99.setup({
+      provider = _99.Providers.ClaudeCodeProvider,
+      model = "claude-sonnet-4-5",
+    })
+    ```
+  </Tab>
+  <Tab title="Cursor Agent">
+    ```lua
+    _99.setup({
+      provider = _99.Providers.CursorAgentProvider,
+      model = "sonnet-4.5",
+    })
+    ```
+  </Tab>
+  <Tab title="Gemini CLI">
+    ```lua
+    _99.setup({
+      provider = _99.Providers.GeminiCLIProvider,
+      model = "auto",
+    })
+    ```
+  </Tab>
+</Tabs>
+
+<Note>
+If you don't set `model`, the provider's default model is used automatically.
+</Note>
+
+### Logger Configuration
+
+Configure logging for debugging and troubleshooting:
+
+```lua
+local cwd = vim.uv.cwd()
+local basename = vim.fs.basename(cwd)
+
+_99.setup({
+  logger = {
+    level = _99.DEBUG,
+    path = "/tmp/" .. basename .. ".99.debug",
+    print_on_error = true,
+  },
+})
+```
+
+**Logger Options:**
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `level` | `number` | Log level: `_99.DEBUG`, `_99.INFO`, `_99.WARN`, `_99.ERROR`, `_99.FATAL` |
+| `path` | `string` | File path for debug logs |
+| `print_on_error` | `boolean` | Print errors to console |
+| `type` | `string` | Logger type: `"print"`, `"void"`, or `"file"` |
+| `max_requests_cached` | `number` | Maximum requests to cache in memory |
+
+### Temporary Directory
+
+Configure where 99 stores temporary files:
+
+```lua
+_99.setup({
+  tmp_dir = "./tmp",
+})
+```
+
+<Warning>
+When setting `tmp_dir` to a location outside your CWD, tools like OpenCode or Claude Code may have permission issues. Refer to the tool documentation to resolve:
+- [OpenCode Permissions](https://opencode.ai/docs/permissions/#external-directories)
+- [Claude Code Permissions](https://code.claude.com/docs/en/permissions#read-and-edit)
+</Warning>
+
+### Completion Configuration
+
+99 supports autocompletion for rules (`#`) and files (`@`) in the prompt buffer:
+
+```lua
+_99.setup({
+  completion = {
+    -- Autocomplete engine: "native" (default), "cmp", or "blink"
+    source = "native",
+    
+    -- Custom rule directories
+    custom_rules = {
+      "scratch/custom_rules/",
+    },
+    
+    -- File completion configuration
+    files = {
+      enabled = true,
+      max_file_size = 102400,  -- bytes, skip files larger than this
+      max_files = 5000,        -- cap on total discovered files
+      exclude = { ".env", ".env.*", "node_modules", ".git" },
+    },
+  },
+})
+```
+
+**Custom Rules Format:**
+
+Place your SKILL.md files in subdirectories:
+```
+scratch/custom_rules/
+├── vim/SKILL.md
+├── cloudflare/SKILL.md
+└── testing/SKILL.md
+```
+
+**File Discovery:**
+- In git repos: Uses `git ls-files` (respects `.gitignore`)
+- Non-git repos: Filesystem scanning with manual excludes
+
+### MD Files Auto-Discovery
+
+Automatically include markdown files based on your current location:
+
+```lua
+_99.setup({
+  md_files = {
+    "AGENT.md",
+  },
+})
+```
+
+If you're editing `/foo/bar/baz.lua`, 99 will search for:
+- `/foo/bar/AGENT.md`
+- `/foo/AGENT.md`
+
+<Warning>
+If you change CWD during your session, this feature may break. This will be fixed in a future release.
+</Warning>
+
+### In-Flight Options
+
+Configure the visual feedback for active requests:
+
+```lua
+_99.setup({
+  in_flight_options = {
+    enable = true,
+    in_flight_interval = 100,  -- ms
+    throbber_opts = {
+      -- Custom throbber configuration
+    },
+  },
+})
+```
+
+## Complete Configuration Example
+
+```lua
+{
+  "ThePrimeagen/99",
+  config = function()
+    local _99 = require("99")
+    local cwd = vim.uv.cwd()
+    local basename = vim.fs.basename(cwd)
+    
+    _99.setup({
+      provider = _99.Providers.OpenCodeProvider,
+      model = "opencode/claude-sonnet-4-5",
+      
+      logger = {
+        level = _99.DEBUG,
+        path = "/tmp/" .. basename .. ".99.debug",
+        print_on_error = true,
+      },
+      
+      tmp_dir = "./tmp",
+      display_errors = false,
+      
+      completion = {
+        source = "native",
+        custom_rules = {
+          "scratch/custom_rules/",
+        },
+        files = {
+          enabled = true,
+          max_file_size = 102400,
+          max_files = 5000,
+          exclude = { ".env", ".env.*", "node_modules", ".git" },
+        },
+      },
+      
+      md_files = {
+        "AGENT.md",
+      },
+    })
+  end,
+}
+```
+
+## Runtime Configuration
+
+You can modify configuration at runtime:
+
+```lua
+-- Change model
+_99.set_model("claude-sonnet-4-5")
+local current_model = _99.get_model()
+
+-- Change provider
+_99.set_provider(_99.Providers.ClaudeCodeProvider)
+local current_provider = _99.get_provider()
+
+-- Manage MD files
+_99.add_md_file("CUSTOM.md")
+_99.rm_md_file("AGENT.md")
+```

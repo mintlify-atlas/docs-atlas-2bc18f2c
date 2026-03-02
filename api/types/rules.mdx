@@ -1,0 +1,121 @@
+---
+title: Rules
+description: Rule types for the agent system and skill injection
+---
+
+## _99.Agents.Rule
+
+Represents a skill or rule file that can be injected into agent requests for additional context.
+
+<ResponseField name="name" type="string" required>
+  The display name of the rule/skill.
+  
+  Used for completion (`#rule-name`) and identification in the UI.
+</ResponseField>
+
+<ResponseField name="path" type="string" required>
+  The file path to the skill file (typically `SKILL.md`).
+  
+  Can be relative or absolute. Will be expanded using `vim.fn.expand()`.
+</ResponseField>
+
+<ResponseField name="absolute_path" type="string" optional>
+  The absolute path to the skill file after expansion.
+  
+  Automatically populated by the system when the rule is loaded.
+</ResponseField>
+
+### Example: Rule Structure
+
+```lua
+-- Simple string path (auto-discovered from custom_rules directories)
+"~/skills/vim/SKILL.md"
+
+-- Explicit rule object
+{
+  name = "cloudflare",
+  path = "~/skills/cloudflare/SKILL.md",
+}
+```
+
+### Example: Using Rules in Requests
+
+```lua
+-- In prompt buffer using completion
+#cloudflare how do I configure workers?
+
+-- Programmatically in code
+_99.search({
+  additional_prompt = "Find all worker configurations",
+  additional_rules = {
+    { name = "cloudflare", path = "~/skills/cloudflare/SKILL.md" },
+    { name = "typescript", path = "~/skills/typescript/SKILL.md" },
+  },
+})
+```
+
+## _99.Agents.Rules
+
+Container for all available rules with name-based lookup.
+
+<ResponseField name="custom" type="_99.Agents.Rule[]">
+  Array of all custom rules loaded from `custom_rules` directories.
+</ResponseField>
+
+<ResponseField name="by_name" type="table<string, _99.Agents.Rule[]>">
+  Lookup table mapping rule names to arrays of rules.
+  
+  Multiple rules can have the same name if they exist in different directories.
+</ResponseField>
+
+### Example: Configuring Custom Rules
+
+```lua
+_99.setup({
+  completion = {
+    -- Directories containing SKILL.md files
+    custom_rules = {
+      "~/my-skills/",
+      "./project-skills/",
+    },
+  },
+})
+```
+
+Expected directory structure:
+
+```
+~/my-skills/
+  vim/
+    SKILL.md          -> Rule: { name = "vim", path = "~/my-skills/vim/SKILL.md" }
+  cloudflare/
+    SKILL.md          -> Rule: { name = "cloudflare", path = "~/my-skills/cloudflare/SKILL.md" }
+```
+
+### Example: Accessing Rules Programmatically
+
+```lua
+local _99 = require("99")
+local state = _99.__get_state()
+
+-- Get all custom rules
+local all_rules = state.rules.custom
+
+-- Look up rules by name
+local cloudflare_rules = state.rules.by_name["cloudflare"]
+for _, rule in ipairs(cloudflare_rules or {}) do
+  print(rule.name, rule.path)
+end
+```
+
+## Rule Content Format
+
+When a rule is injected into a request, its content is wrapped in XML-style tags:
+
+```xml
+<rule-name>
+<!-- Contents of SKILL.md -->
+</rule-name>
+```
+
+This allows the LLM to clearly identify which skill context is being provided.

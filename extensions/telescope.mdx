@@ -1,0 +1,93 @@
+---
+title: Telescope Extension
+description: Telescope.nvim integration for provider and model selection
+---
+
+The Telescope extension provides a fuzzy-finder interface using [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim) for selecting AI providers and models.
+
+## Requirements
+
+<Card title="telescope.nvim" icon="telescope">
+  This extension requires [nvim-telescope/telescope.nvim](https://github.com/nvim-telescope/telescope.nvim) to be installed.
+</Card>
+
+## Usage
+
+### Select Model
+
+Open a Telescope picker to select an AI model:
+
+```lua
+local telescope_ext = require("99.extensions.telescope")
+
+-- Select model for current provider
+telescope_ext.select_model()
+
+-- Select model for specific provider
+local provider = require("99.providers.anthropic")
+telescope_ext.select_model(provider)
+```
+
+The picker displays:
+- All available models for the provider
+- Current model in the prompt title
+- Default selection on the current model
+
+### Select Provider
+
+Open a Telescope picker to select an AI provider:
+
+```lua
+telescope_ext.select_provider()
+```
+
+The picker displays:
+- All configured providers
+- Current provider in the prompt title
+- Default selection on the current provider
+
+## Example Keybindings
+
+```lua
+vim.keymap.set("n", "<leader>am", function()
+  require("99.extensions.telescope").select_model()
+end, { desc = "99: Select AI Model" })
+
+vim.keymap.set("n", "<leader>ap", function()
+  require("99.extensions.telescope").select_provider()
+end, { desc = "99: Select AI Provider" })
+```
+
+## API Reference
+
+### `select_model(provider?)`
+
+Opens a Telescope picker to select a model.
+
+<ParamField path="provider" type="_99.Providers.BaseProvider">
+  Optional provider instance. If not provided, uses the current provider.
+</ParamField>
+
+**Telescope Actions:**
+- `<CR>` (Enter): Select model and apply
+- `<C-c>` / `<Esc>`: Close picker without changes
+
+### `select_provider()`
+
+Opens a Telescope picker to select a provider.
+
+**Telescope Actions:**
+- `<CR>` (Enter): Select provider and apply
+- `<C-c>` / `<Esc>`: Close picker without changes
+
+## Implementation Details
+
+The extension uses:
+- `telescope.pickers` for the picker interface
+- `telescope.finders.new_table()` for the results list
+- `telescope.config.values.generic_sorter()` for fuzzy matching
+- Default selection index to highlight the current choice
+
+<Tip>
+  The current provider/model is shown in the prompt title and pre-selected for quick reference.
+</Tip>

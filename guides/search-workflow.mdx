@@ -1,0 +1,247 @@
+---
+title: Search Workflow
+description: How to use the search operation in 99
+---
+
+## Overview
+
+The search operation is the recommended workflow for 99. It performs an AI-assisted search across your project and returns results in your quickfix list.
+
+<Note>
+"Search" is the primary direction for 99 development. If you're new to 99, start here.
+</Note>
+
+## Basic Usage
+
+<Steps>
+  <Step title="Trigger search">
+    Call the search function:
+    ```lua
+    vim.keymap.set("n", "<leader>9s", function()
+      _99.search()
+    end)
+    ```
+  </Step>
+  
+  <Step title="Enter your prompt">
+    A prompt buffer will open. Type your search query:
+    - Use `#` to reference rules (autocomplete available)
+    - Use `@` to reference files (fuzzy search)
+    - Write your search intent in natural language
+  </Step>
+  
+  <Step title="Submit and wait">
+    Submit the prompt and wait for AI to process your request. You'll see a spinner indicating the request is in progress.
+  </Step>
+  
+  <Step title="Review results">
+    Results are automatically loaded into your quickfix list:
+    - Each entry contains a file location and description
+    - Navigate with `:cnext` and `:cprevious`
+    - Jump to locations with `<CR>`
+  </Step>
+</Steps>
+
+## Search Implementation
+
+From `lua/99/ops/search.lua:8-23`, the search operation:
+
+1. Creates quickfix entries from the AI response
+2. Stores results in the context data structure
+3. Opens the quickfix window automatically if results are found
+4. Shows a notification if no results are found
+
+```lua
+local function create_search_locations(context, response)
+  local qf_list = QFixHelpers.create_qfix_entries(response)
+  context.data = {
+    type = "search",
+    qfix_items = qf_list,
+    response = response,
+  }
+
+  if #qf_list > 0 then
+    require("99").open_qfix_for_request(context)
+  else
+    vim.notify("No search results found", vim.log.levels.INFO)
+  end
+end
+```
+
+## Advanced Usage
+
+### Pre-defined Search Prompts
+
+Create keybindings with specific search tasks:
+
+```lua
+vim.keymap.set("n", "<leader>9d", function()
+  _99.search({
+    additional_prompt = [[
+run `make test` and debug the test failures and provide me a comprehensive set of steps where
+the tests are breaking ]]
+  })
+end)
+```
+
+<Note>
+By providing `additional_prompt`, you skip the prompt input step and execute immediately.
+</Note>
+
+### Adding Custom Rules
+
+Inject additional context with custom rules:
+
+```lua
+_99.search({
+  additional_prompt = "Find all Cloudflare Worker configurations",
+  additional_rules = {
+    { name = "cloudflare", path = "~/rules/cloudflare/SKILL.md" }
+  }
+})
+```
+
+### Programmatic Search
+
+Search returns a trace ID you can use to track the request:
+
+```lua
+local xid = _99.search({
+  additional_prompt = "Find authentication logic"
+})
+
+print("Search request ID:", xid)
+```
+
+## Search Options
+
+The `SearchOpts` type extends `_99.ops.Opts`:
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `additional_prompt` | `string \| nil` | Skip prompt input and use this string |
+| `additional_rules` | `_99.Agents.Rule[] \| nil` | Inject custom rules into the request |
+
+From `lua/99/init.lua:328-339`:
+
+```lua
+function _99.search(opts)
+  local o = process_opts(opts)
+  local context = Prompt.search(_99_state)
+  if o.additional_prompt then
+    context.user_prompt = o.additional_prompt
+    ops.search(context, o)
+  else
+    capture_prompt(ops.search, "Search", context, o)
+  end
+  return context.xid
+end
+```
+
+## Opening Previous Results
+
+View results from previous searches:
+
+```lua
+vim.keymap.set("n", "<leader>9o", function()
+  _99.open()
+end)
+```
+
+This opens a selection window showing all successful requests. Select a search result to re-open its quickfix list.
+
+## Completions in Prompt Buffer
+
+### Rules Completion (`#`)
+
+Type `#` to autocomplete available rules:
+
+```
+# Find authentication issues
+#vim #testing
+```
+
+Rules are loaded from:
+- Your `custom_rules` directories
+- Built-in 99 rules
+
+### File Completion (`@`)
+
+Type `@` to fuzzy search project files:
+
+```
+Search for bugs in @src/auth.lua and @tests/auth_spec.lua
+```
+
+**File Discovery:**
+- Git repos: Uses `git ls-files` (respects `.gitignore`)
+- Non-git repos: Filesystem scanning with excludes
+
+## Error Handling
+
+From `lua/99/ops/search.lua:46-58`, search handles three statuses:
+
+- **cancelled**: Request was stopped by user
+- **failed**: Request encountered an error (logged)
+- **success**: Results created and displayed
+
+```lua
+context:start_request(make_observer(context, function(status, response)
+  if status == "cancelled" then
+    logger:debug("request cancelled for search")
+  elseif status == "failed" then
+    logger:error("request failed for search", "error response", response or "no response provided")
+  elseif status == "success" then
+    create_search_locations(context, response)
+    context._99:sync()
+  end
+end))
+```
+
+## Tips
+
+<Note>
+**Best Practices:**
+- Be specific in your prompts
+- Use `#rules` to add domain-specific context
+- Reference relevant `@files` to narrow scope
+- Review quickfix entries before making changes
+</Note>
+
+<Warning>
+Search requests run external commands via your configured provider (OpenCode, Claude Code, etc.). Large codebases may take longer to process.
+</Warning>
+
+## Example Workflows
+
+### Debug Test Failures
+
+```lua
+_99.search({
+  additional_prompt = "run `npm test` and find all failing tests with detailed failure reasons"
+})
+```
+
+### Find Security Issues
+
+```lua
+_99.search({
+  additional_prompt = "identify potential security vulnerabilities in authentication code"
+})
+```
+
+### Locate Technical Debt
+
+```lua
+_99.search({
+  additional_prompt = "find TODO comments and areas that need refactoring"
+})
+```
+
+### API Usage Audit
+
+```lua
+_99.search({
+  additional_prompt = "find all places where we call the external payment API @src/payment"
+})
+```

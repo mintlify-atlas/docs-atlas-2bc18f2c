@@ -1,0 +1,346 @@
+---
+title: Completions
+description: Context injection using # and @ completion tokens
+---
+
+99 provides a powerful completion system that lets you inject context into your AI prompts using special trigger characters.
+
+## Completion System
+
+The completion system is implemented in `lua/99/extensions/completions.lua` and provides an extensible provider interface.
+
+### Provider Interface
+
+```lua
+--- @class _99.CompletionProvider
+--- @field trigger string
+--- @field name string
+--- @field get_items fun(): CompletionItem[]
+--- @field is_valid fun(token: string): boolean
+--- @field resolve fun(token: string): string|nil
+```
+
+Each completion provider:
+- Has a unique **trigger character** (like `#` or `@`)
+- Can list available **completion items**
+- Validates whether a **token is valid**
+- Resolves tokens to **actual content**
+
+## Hash (#) Completions - Rules
+
+<Note>
+  The `#` character triggers rule completions, allowing you to inject SKILL.md files into your prompt.
+</Note>
+
+### How It Works
+
+When you type `#` in a prompt, 99 searches for SKILL.md files in your configured rule directories.
+
+### Configuration
+
+Configure custom rule paths in your setup:
+
+```lua
+local _99 = require("99")
+
+_99.setup({
+  completion = {
+    custom_rules = {
+      ".agents/skills",
+      "~/my-rules",
+    },
+  },
+})
+```
+
+### Rule Structure
+
+Rules are discovered from SKILL.md files:
+
+```lua
+--- @class _99.Agents.Rule
+--- @field name string
+--- @field path string
+--- @field absolute_path string?
+```
+
+The loader in `lua/99/extensions/agents/helpers.lua:18` finds rules:
+
+```lua
+function M.ls(dir)
+  local current_dir = normalize_path(dir)
+  local files = {}
+
+  local direct_skill = vim.fs.joinpath(current_dir, "SKILL.md")
+  if vim.fn.filereadable(direct_skill) == 1 then
+    table.insert(files, direct_skill)
+  else
+    local glob = vim.fs.joinpath(current_dir, "*/SKILL.md")
+    files = vim.fn.glob(glob, false, true)
+  end
+  
+  -- ... creates rules from discovered files
+end
+```
+
+### Using Rules in Prompts
+
+When you reference a rule using `#`, its content is injected:
+
+```text
+Refactor this component #react #typescript
+```
+
+The rule content is wrapped in XML-style tags:
+
+```lua
+function M.get_rule_content(rule)
+  local file_path = rule.absolute_path or rule.path
+  local ok, file = pcall(io.open, file_path, "r")
+  if not ok or not file then
+    return nil
+  end
+  local ok_read, content = pcall(file.read, file, "*a")
+  if not ok_read then
+    return nil
+  end
+
+  pcall(file.close, file)
+  return string.format("<%s>\n%s\n</%s>", rule.name, content, rule.name)
+end
+```
+
+Output example:
+```xml
+<react>
+... content of react SKILL.md ...
+</react>
+<typescript>
+... content of typescript SKILL.md ...
+</typescript>
+```
+
+### Rule Completion Provider
+
+The rule completion provider is created in `lua/99/extensions/agents/init.lua:132`:
+
+```lua
+function M.completion_provider(_99)
+  return {
+    trigger = "#",
+    name = "rules",
+    get_items = function()
+      local agent_rules = M.rules_to_items(_99.rules)
+      local items = {}
+      for _, rule in ipairs(agent_rules) do
+        local docs = helpers.head(rule.absolute_path or rule.path)
+        table.insert(items, {
+          label = rule.name,
+          insertText = "#" .. rule.path,
+          filterText = "#" .. rule.name,
+          kind = 12, -- LSP CompletionItemKind.Value
+          documentation = { kind = "markdown", value = docs },
+          detail = "Rule: " .. rule.path,
+        })
+      end
+      return items
+    end,
+    is_valid = function(token)
+      return M.is_rule(_99.rules, token)
+    end,
+    resolve = function(token)
+      local rule = M.get_rule_by_path(_99.rules, token)
+      if not rule then
+        return nil
+      end
+      return M.get_rule_content(rule)
+    end,
+  }
+end
+```
+
+## At (@) Completions - Files
+
+<Info>
+  The `@` character is reserved for file completions (implementation coming soon).
+</Info>
+
+File completions will allow you to reference specific files in your prompts:
+
+```text
+Refactor @src/components/Button.tsx to use composition
+```
+
+## Registering Providers
+
+Providers are registered using the `register` function:
+
+```lua
+function M.register(provider)
+  for i, p in ipairs(providers) do
+    if p.trigger == provider.trigger then
+      providers[i] = provider
+      return
+    end
+  end
+  table.insert(providers, provider)
+end
+```
+
+### Example Registration
+
+```lua
+local Completions = require("99.extensions.completions")
+local Agents = require("99.extensions.agents")
+
+-- Register the rule completion provider
+Completions.register(Agents.completion_provider(_99_state))
+```
+
+## Parsing Completions
+
+When a prompt is submitted, completions are parsed and resolved:
+
+```lua
+function M.parse(prompt_text)
+  local refs = {}
+  for _, provider in ipairs(providers) do
+    local pattern = M.escape_pattern(provider.trigger) .. "%S+"
+    for word in prompt_text:gmatch(pattern) do
+      local token = word:sub(#provider.trigger + 1)
+      if provider.is_valid(token) then
+        local content = provider.resolve(token)
+        if content then
+          table.insert(refs, { content = content })
+        end
+      end
+    end
+  end
+  return refs
+end
+```
+
+### Flow
+
+<Steps>
+  <Step title="Extract tokens">
+    Find all words starting with trigger characters (`#foo`, `@bar`)
+  </Step>
+  <Step title="Validate tokens">
+    Check if each token is valid using `is_valid()`
+  </Step>
+  <Step title="Resolve content">
+    Call `resolve()` to get the actual content
+  </Step>
+  <Step title="Return references">
+    Collect all resolved content as references
+  </Step>
+</Steps>
+
+## Integration with Prompts
+
+Completions are integrated into the prompt building process in `lua/99/ops/make-prompt.lua:18`:
+
+```lua
+return function(context, prompt, opts)
+  local user_prompt = opts.additional_prompt
+  local full_prompt = context._99.prompts.prompts.prompt(user_prompt, full_prompt)
+
+  -- Parse completions from user prompt
+  local refs = Completions.parse(user_prompt)
+  
+  -- Add additional rules if provided
+  local additional_rules = opts.additional_rules
+  if additional_rules then
+    for _, r in ipairs(additional_rules) do
+      local content = Agents.get_rule_content(r)
+      if content then
+        table.insert(refs, { content = content })
+      end
+    end
+  end
+
+  return full_prompt, refs
+end
+```
+
+## Trigger Characters
+
+Get all registered trigger characters:
+
+```lua
+function M.get_trigger_characters()
+  local chars = {}
+  for _, p in ipairs(providers) do
+    table.insert(chars, p.trigger)
+  end
+  return chars
+end
+```
+
+## Keyword Pattern
+
+Get a Vim regex pattern matching all triggers:
+
+```lua
+function M.get_keyword_pattern()
+  local triggers = {}
+  for _, p in ipairs(providers) do
+    table.insert(triggers, p.trigger)
+  end
+  return "[" .. table.concat(triggers) .. "]\\k*"
+end
+```
+
+This pattern can be used for syntax highlighting or completion triggering.
+
+## Creating Custom Providers
+
+You can create your own completion providers:
+
+```lua
+local Completions = require("99.extensions.completions")
+
+Completions.register({
+  trigger = "$",
+  name = "environment",
+  get_items = function()
+    return {
+      { label = "prod", insertText = "$prod" },
+      { label = "dev", insertText = "$dev" },
+    }
+  end,
+  is_valid = function(token)
+    return token == "prod" or token == "dev"
+  end,
+  resolve = function(token)
+    if token == "prod" then
+      return "<environment>production</environment>"
+    elseif token == "dev" then
+      return "<environment>development</environment>"
+    end
+  end,
+})
+```
+
+Now typing `$prod` in your prompt will inject production environment context.
+
+## Reference Type
+
+```lua
+--- @class _99.Reference
+--- @field content string
+```
+
+All resolved completions are converted to references with a `content` field containing the injected text.
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Rules" icon="book" href="/core-concepts/rules">
+    Deep dive into the rule system and SKILL.md files
+  </Card>
+  <Card title="Operations" icon="wand-magic-sparkles" href="/core-concepts/operations">
+    Learn how completions work with operations
+  </Card>
+</CardGroup>

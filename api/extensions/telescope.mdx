@@ -1,0 +1,96 @@
+---
+title: Telescope Extension API
+description: Telescope.nvim integration for model and provider selection in the 99 plugin
+---
+
+The Telescope extension provides an interactive UI for selecting AI models and providers using [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim).
+
+## Requirements
+
+This extension requires telescope.nvim to be installed. If telescope is not available, the functions will display an error notification and return early.
+
+## Functions
+
+### select_model
+
+```lua
+function select_model(provider?: _99.Providers.BaseProvider): nil
+```
+
+Opens a Telescope picker to select an AI model for the current or specified provider. The picker shows all available models with the current model pre-selected.
+
+<ParamField path="provider" type="_99.Providers.BaseProvider | nil">
+  Optional provider to select a model for. If not specified, uses the current active provider.
+</ParamField>
+
+**Example:**
+
+```lua
+local telescope_ext = require("99.extensions.telescope")
+
+-- Select model for current provider
+telescope_ext.select_model()
+
+-- Select model for specific provider
+local anthropic = require("99.providers.anthropic")
+telescope_ext.select_model(anthropic)
+```
+
+**Behavior:**
+- Opens a Telescope picker with all available models
+- Current model is highlighted by default
+- Press `<CR>` to select a model
+- Selected model is applied immediately
+- Displays error notification if telescope.nvim is not installed
+
+### select_provider
+
+```lua
+function select_provider(): nil
+```
+
+Opens a Telescope picker to select an AI provider. The picker shows all configured providers with the current provider pre-selected.
+
+**Example:**
+
+```lua
+local telescope_ext = require("99.extensions.telescope")
+
+telescope_ext.select_provider()
+```
+
+**Behavior:**
+- Opens a Telescope picker with all configured providers
+- Current provider is highlighted by default
+- Press `<CR>` to select a provider
+- Selected provider is applied immediately
+- Displays error notification if telescope.nvim is not installed
+
+## Integration
+
+The Telescope extension uses `99.extensions.pickers` utilities for:
+- Retrieving available models and providers
+- Handling selection callbacks
+- Managing provider state
+
+This ensures consistent behavior across different picker implementations (Telescope, fzf-lua, etc.).
+
+## Usage with Commands
+
+You can create custom commands to quickly access these functions:
+
+```lua
+vim.api.nvim_create_user_command("NinetyNineModel", function()
+  require("99.extensions.telescope").select_model()
+end, {})
+
+vim.api.nvim_create_user_command("NinetyNineProvider", function()
+  require("99.extensions.telescope").select_provider()
+end, {})
+```
+
+Then use:
+```vim
+:NinetyNineModel
+:NinetyNineProvider
+```

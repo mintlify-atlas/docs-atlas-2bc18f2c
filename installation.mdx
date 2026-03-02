@@ -1,0 +1,267 @@
+---
+title: Installation
+description: Install and configure 99 in your Neovim setup
+---
+
+# Install 99
+
+Get 99 running in your Neovim configuration with your preferred plugin manager.
+
+## Prerequisites
+
+Before installing 99, ensure you have:
+
+- Neovim 0.9.0 or later
+- One of the supported AI CLI tools installed:
+  - [OpenCode](https://opencode.ai) (default)
+  - [Claude Code](https://code.claude.com)
+  - [Cursor Agent](https://cursor.sh)
+  - [Kiro CLI](https://kiro.dev)
+  - [Gemini CLI](https://geminicli.com)
+
+<Note>
+OpenCode is the default provider and recommended for most users. If you're unsure which provider to use, start with OpenCode.
+</Note>
+
+## Install with lazy.nvim
+
+Add 99 to your lazy.nvim configuration:
+
+```lua
+{
+  "ThePrimeagen/99",
+  config = function()
+    local _99 = require("99")
+
+    _99.setup({
+      -- Optional: configure logging
+      logger = {
+        level = _99.DEBUG,
+        path = "/tmp/99.debug",
+        print_on_error = true,
+      },
+
+      -- Optional: set tmp directory (must be inside your project)
+      tmp_dir = "./tmp",
+
+      -- Optional: configure completions
+      completion = {
+        source = "native", -- or "cmp" or "blink"
+        custom_rules = {
+          "path/to/your/rules/",
+        },
+      },
+
+      -- Optional: auto-discover AGENT.md files
+      md_files = {
+        "AGENT.md",
+      },
+    })
+
+    -- Keymaps
+    vim.keymap.set("n", "<leader>9s", function()
+      _99.search()
+    end, { desc = "99 search" })
+
+    vim.keymap.set("v", "<leader>9v", function()
+      _99.visual()
+    end, { desc = "99 visual" })
+
+    vim.keymap.set("n", "<leader>9x", function()
+      _99.stop_all_requests()
+    end, { desc = "99 stop all" })
+  end,
+}
+```
+
+## Install with packer.nvim
+
+Add 99 to your packer configuration:
+
+```lua
+use {
+  "ThePrimeagen/99",
+  config = function()
+    local _99 = require("99")
+
+    _99.setup({
+      logger = {
+        level = _99.DEBUG,
+        path = "/tmp/99.debug",
+        print_on_error = true,
+      },
+    })
+
+    -- Keymaps
+    vim.keymap.set("n", "<leader>9s", _99.search)
+    vim.keymap.set("v", "<leader>9v", _99.visual)
+    vim.keymap.set("n", "<leader>9x", _99.stop_all_requests)
+  end
+}
+```
+
+## Install with vim-plug
+
+Add to your init.vim or init.lua:
+
+```vim
+Plug 'ThePrimeagen/99'
+```
+
+Then configure in your init.lua:
+
+```lua
+local _99 = require("99")
+
+_99.setup({
+  logger = {
+    level = _99.DEBUG,
+    path = "/tmp/99.debug",
+  },
+})
+
+vim.keymap.set("n", "<leader>9s", _99.search)
+vim.keymap.set("v", "<leader>9v", _99.visual)
+vim.keymap.set("n", "<leader>9x", _99.stop_all_requests)
+```
+
+## Configuration options
+
+### Provider setup
+
+Configure which AI provider to use:
+
+```lua
+_99.setup({
+  provider = _99.Providers.ClaudeCodeProvider,
+  model = "claude-sonnet-4-5", -- Optional: override default model
+})
+```
+
+Available providers:
+
+| Provider | CLI tool | Default model |
+|----------|----------|---------------|
+| `OpenCodeProvider` (default) | `opencode` | `opencode/claude-sonnet-4-5` |
+| `ClaudeCodeProvider` | `claude` | `claude-sonnet-4-5` |
+| `CursorAgentProvider` | `cursor-agent` | `sonnet-4.5` |
+| `KiroProvider` | `kiro-cli` | `claude-sonnet-4.5` |
+| `GeminiCLIProvider` | `gemini` | `auto` |
+
+### Completion configuration
+
+Set up rule and file completions:
+
+```lua
+_99.setup({
+  completion = {
+    -- Autocomplete engine: "native" (default), "cmp", or "blink"
+    source = "native",
+
+    -- Directories containing SKILL.md files
+    custom_rules = {
+      "~/.config/nvim/rules/",
+    },
+
+    -- File completion settings
+    files = {
+      enabled = true,
+      max_file_size = 102400,  -- bytes
+      max_files = 5000,
+      exclude = { ".env", ".env.*", "node_modules", ".git" },
+    },
+  },
+})
+```
+
+### Temporary directory
+
+<Warning>
+If you set `tmp_dir` to a location outside your project, AI providers may encounter permission issues. Refer to your provider's documentation for configuring external directories:
+
+- [OpenCode permissions](https://opencode.ai/docs/permissions/#external-directories)
+- [Claude Code permissions](https://code.claude.com/docs/en/permissions#read-and-edit)
+</Warning>
+
+```lua
+_99.setup({
+  tmp_dir = "./tmp", -- Recommended: inside your project
+})
+```
+
+### Auto-discovery of context files
+
+Configure automatic discovery of markdown context files:
+
+```lua
+_99.setup({
+  md_files = {
+    "AGENT.md",
+    "CONTEXT.md",
+  },
+})
+```
+
+When you make a request from `/foo/bar/baz.lua`, 99 automatically searches for:
+- `/foo/bar/AGENT.md`
+- `/foo/AGENT.md`
+
+These files are included as context in your AI requests.
+
+## Verify installation
+
+After installing, verify 99 is working:
+
+<Steps>
+  <Step title="Check the setup">
+    Run `:lua print(vim.inspect(require('99')))` in Neovim. You should see the 99 module loaded.
+  </Step>
+  
+  <Step title="Test search">
+    Press your search keybind (e.g., `<leader>9s`) and enter a test prompt. You should see a prompt buffer open.
+  </Step>
+  
+  <Step title="Verify provider">
+    Run your AI CLI tool directly in a terminal to ensure it's properly configured and authenticated.
+  </Step>
+</Steps>
+
+## Troubleshooting
+
+### Provider not found
+
+If you get an error about the provider CLI not being found:
+
+1. Verify the CLI tool is installed and in your PATH
+2. Test running the command directly (e.g., `opencode --version`)
+3. Restart Neovim after installing the CLI tool
+
+### Permission errors
+
+If you encounter permission errors when AI tries to write files:
+
+1. Check that `tmp_dir` is inside your project directory
+2. Review your provider's permission settings
+3. Ensure the directory exists and is writable
+
+### View logs
+
+To debug issues, view 99's logs:
+
+```lua
+vim.keymap.set("n", "<leader>9l", function()
+  require("99").view_logs()
+end)
+```
+
+Or check the log file directly if configured:
+
+```bash
+tail -f /tmp/99.debug
+```
+
+## Next steps
+
+<Card title="Quick start" icon="rocket" href="/quickstart">
+  Learn how to use 99 with practical examples
+</Card>

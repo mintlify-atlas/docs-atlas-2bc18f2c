@@ -1,0 +1,132 @@
+---
+title: Worker Extension
+description: Persistent task tracking extension for managing work items and search workflows
+---
+
+The Worker extension provides a persistent way to track work items throughout your development session. It integrates with the 99 search functionality to help you keep track of what needs to be done.
+
+## Overview
+
+The Worker extension allows you to:
+- Set and manage work item descriptions
+- Use AI-powered search to find what's left to complete
+- Persist work items across sessions
+- Generate custom prompts for focused AI assistance
+
+## Usage
+
+### Setting a Work Item
+
+Set a work item with a description:
+
+```lua
+local worker = require("99.extensions.work.worker")
+
+-- Interactive mode - opens input capture window
+worker.set_work()
+
+-- Programmatic mode - set description directly
+worker.set_work({
+  description = "Implement user authentication system"
+})
+```
+
+### Updating Work Items
+
+Update an existing work item:
+
+```lua
+worker.update_work()
+```
+
+This opens the input capture window with your current work item description pre-filled.
+
+### Searching for Remaining Work
+
+Use AI to find what's left to complete:
+
+```lua
+worker.search()
+```
+
+This integrates with `_99.search()` and includes a custom prompt that instructs the AI to:
+- Inspect all changed code (diffs, staged changes, unpushed commits)
+- Determine what's left to implement based on your work description
+- Identify potential bugs
+- Run tests if available
+
+### Vibe Mode
+
+Use vibe mode with your work item context:
+
+```lua
+worker.vibe()
+```
+
+## Custom Prompt Generation
+
+You can override the default prompt generation:
+
+```lua
+local worker = require("99.extensions.work.worker")
+
+-- Override the craft_prompt function
+worker.craft_prompt = function(worker_instance)
+  return string.format([[
+## Task
+%s
+
+## Instructions
+- Review all changes
+- List remaining tasks
+]], worker_instance.current_work_item)
+end
+```
+
+## API Reference
+
+### `set_work(opts?)`
+
+Sets the current work item.
+
+<ParamField path="opts" type="_99.WorkOpts">
+  Optional configuration object
+  
+  <Expandable title="properties">
+    <ParamField path="description" type="string">
+      Work description. If not provided, opens input capture window
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### `update_work()`
+
+Opens the input capture window to update the current work item.
+
+### `search()`
+
+Uses AI search to find remaining work based on the current work item. Must call `set_work()` first.
+
+### `vibe()`
+
+Opens vibe mode with the current work item context. Must call `set_work()` first.
+
+### `craft_prompt(worker)`
+
+Generates the AI prompt for search/vibe operations. Override this to customize behavior.
+
+<ParamField path="worker" type="_99.Extensions.Worker">
+  The worker instance
+</ParamField>
+
+<ResponseField name="return" type="string">
+  The generated prompt
+</ResponseField>
+
+## Storage
+
+Work items are stored in temporary files within the project's `.99` directory and persist across sessions.
+
+<Note>
+  The worker extension is designed for single work item tracking. Future versions may support multiple work items and worktree integration.
+</Note>

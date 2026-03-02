@@ -1,80 +1,338 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quick start
+description: Get productive with 99 in minutes with these practical examples
 ---
 
-## Get started in three steps
+# Quick start guide
 
-Get your documentation site running locally and make your first customization.
+Learn the core workflows of 99 and start augmenting your development process with AI.
 
-### Step 1: Set up your local environment
+## Your first search
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
+Search is the primary way to interact with 99. It performs semantic searches across your codebase and returns results in your quickfix list.
+
+<Steps>
+  <Step title="Trigger search">
+    Press your search keybind (default: `<leader>9s`) to open the search prompt buffer.
+  </Step>
+  
+  <Step title="Enter your query">
+    Type a natural language query describing what you're looking for:
     
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
+    ```
+    Where are API errors handled in the authentication flow?
+    ```
+  </Step>
+  
+  <Step title="Submit and review">
+    Save and close the buffer (`:wq`). 99 will process your request and populate the quickfix list with relevant locations and explanatory notes.
     
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+    Navigate results with standard quickfix commands:
+    - `:cnext` - Next result
+    - `:cprev` - Previous result
+    - `:copen` - Open quickfix window
+  </Step>
+</Steps>
 
-### Step 2: Deploy your changes
+<Note>
+Search results include both file locations and contextual notes explaining why each location is relevant. This helps you understand the codebase faster.
+</Note>
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
+## Transform code with visual mode
+
+Visual mode lets you select code and transform it with AI assistance.
+
+<Steps>
+  <Step title="Select code">
+    Enter visual mode (`v`) and select the code you want to transform.
+  </Step>
+  
+  <Step title="Trigger visual">
+    Press your visual keybind (default: `<leader>9v`) while the code is selected.
+  </Step>
+  
+  <Step title="Describe the transformation">
+    In the prompt buffer, describe what you want:
     
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    ```
+    Add error handling and logging to this function
+    ```
+    
+    Or:
+    
+    ```
+    Refactor this to use async/await instead of callbacks
+    ```
+  </Step>
+  
+  <Step title="Apply changes">
+    Save and close the buffer (`:wq`). Your selection will be replaced with the AI-generated code.
+  </Step>
+</Steps>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+<Warning>
+Do not delete the original visual selection while the AI request is processing. This will cause the request to fail.
+</Warning>
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+## Use rules and files for context
 
-### Step 3: Go live
+Enhance your prompts with additional context using completions.
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+### Reference rules with `#`
+
+Type `#` in the prompt buffer to autocomplete from your configured rule files:
+
+```
+Refactor this component #react #typescript
+```
+
+Rules are SKILL.md files stored in your configured `custom_rules` directories. They provide domain-specific context to the AI.
+
+### Reference files with `@`
+
+Type `@` to fuzzy-search and reference project files:
+
+```
+Implement a similar pattern to @src/utils/validation.ts
+```
+
+Referenced files are automatically included in the AI context.
+
+## Predefined prompts
+
+Skip the prompt buffer by predefining your prompts in keymaps:
+
+```lua
+vim.keymap.set("n", "<leader>9d", function()
+  require("99").search({
+    additional_prompt = [[
+Run `make test` and analyze the test failures.
+Provide a comprehensive list of where tests are breaking.
+    ]]
+  })
+end, { desc = "Debug test failures" })
+```
+
+This is powerful for repeated workflows like debugging, running linters, or analyzing specific patterns.
+
+## Track work with Worker
+
+The Worker extension helps you track work items and search for remaining tasks.
+
+<Steps>
+  <Step title="Set your work item">
+    ```lua
+    local Worker = require("99").Extensions.Worker
+    
+    Worker.set_work({
+      description = "Implement user authentication with JWT tokens"
+    })
+    ```
+    
+    Or call `Worker.set_work()` to enter the description interactively.
+  </Step>
+  
+  <Step title="Search for remaining work">
+    ```lua
+    Worker.search()
+    ```
+    
+    This analyzes your git diff, staged changes, and commits to determine what's left to complete your work item.
+  </Step>
+  
+  <Step title="Review the results">
+    Results appear in your quickfix list, showing:
+    - What's already been done
+    - What still needs to be implemented
+    - Potential bugs found during review
+  </Step>
+</Steps>
+
+Add a keybind for quick access:
+
+```lua
+vim.keymap.set("n", "<leader>9w", function()
+  require("99.extensions.work.worker").search()
+end, { desc = "Check work progress" })
+```
+
+## Switch models on the fly
+
+If you have telescope.nvim or fzf-lua installed, you can switch models without restarting Neovim.
+
+### With Telescope
+
+```lua
+-- Switch model
+vim.keymap.set("n", "<leader>9m", function()
+  require("99.extensions.telescope").select_model()
+end, { desc = "Select 99 model" })
+
+-- Switch provider
+vim.keymap.set("n", "<leader>9p", function()
+  require("99.extensions.telescope").select_provider()
+end, { desc = "Select 99 provider" })
+```
+
+### With fzf-lua
+
+```lua
+-- Switch model
+vim.keymap.set("n", "<leader>9m", function()
+  require("99.extensions.fzf_lua").select_model()
+end, { desc = "Select 99 model" })
+
+-- Switch provider
+vim.keymap.set("n", "<leader>9p", function()
+  require("99.extensions.fzf_lua").select_provider()
+end, { desc = "Select 99 provider" })
+```
+
+## Common workflows
+
+### Debug test failures
+
+```lua
+vim.keymap.set("n", "<leader>9t", function()
+  require("99").search({
+    additional_prompt = "Run tests and identify all failures with explanations"
+  })
+end)
+```
+
+### Find security issues
+
+```lua
+vim.keymap.set("n", "<leader>9sec", function()
+  require("99").search({
+    additional_prompt = "Search for potential security vulnerabilities"
+  })
+end)
+```
+
+### Refactor with context
+
+```lua
+vim.keymap.set("v", "<leader>9r", function()
+  require("99").visual({
+    additional_prompt = "Refactor for better readability and maintainability"
+  })
+end)
+```
+
+### Add documentation
+
+```lua
+vim.keymap.set("v", "<leader>9doc", function()
+  require("99").visual({
+    additional_prompt = "Add comprehensive documentation comments"
+  })
+end)
+```
+
+## Manage requests
+
+### Stop all requests
+
+If a request is taking too long or you want to cancel:
+
+```lua
+vim.keymap.set("n", "<leader>9x", function()
+  require("99").stop_all_requests()
+end)
+```
+
+### View previous results
+
+Reopen results from previous successful requests:
+
+```lua
+vim.keymap.set("n", "<leader>9o", function()
+  require("99").open()
+end)
+```
+
+This shows a selection window where you can choose which previous request to view.
+
+### Clear history
+
+```lua
+vim.keymap.set("n", "<leader>9c", function()
+  require("99").clear_previous_requests()
+end)
+```
+
+## View logs
+
+When debugging issues or reporting bugs, access the logs:
+
+```lua
+vim.keymap.set("n", "<leader>9l", function()
+  require("99").view_logs()
+end)
+```
+
+This opens a selection window showing all requests. Select one to view its detailed logs.
+
+## Complete configuration example
+
+Here's a comprehensive setup with all recommended keybinds:
+
+```lua
+{
+  "ThePrimeagen/99",
+  config = function()
+    local _99 = require("99")
+
+    _99.setup({
+      logger = {
+        level = _99.DEBUG,
+        path = "/tmp/99.debug",
+        print_on_error = true,
+      },
+      completion = {
+        source = "native",
+        custom_rules = { "~/.config/nvim/rules/" },
+      },
+      md_files = { "AGENT.md" },
+    })
+
+    -- Core operations
+    vim.keymap.set("n", "<leader>9s", _99.search, { desc = "99 search" })
+    vim.keymap.set("v", "<leader>9v", _99.visual, { desc = "99 visual" })
+    vim.keymap.set("n", "<leader>9x", _99.stop_all_requests, { desc = "99 stop" })
+
+    -- History and logs
+    vim.keymap.set("n", "<leader>9o", _99.open, { desc = "99 open previous" })
+    vim.keymap.set("n", "<leader>9l", _99.view_logs, { desc = "99 view logs" })
+    vim.keymap.set("n", "<leader>9c", _99.clear_previous_requests, { desc = "99 clear history" })
+
+    -- Extensions
+    vim.keymap.set("n", "<leader>9m", function()
+      require("99.extensions.telescope").select_model()
+    end, { desc = "99 select model" })
+
+    vim.keymap.set("n", "<leader>9p", function()
+      require("99.extensions.telescope").select_provider()
+    end, { desc = "99 select provider" })
+
+    -- Worker
+    local Worker = _99.Extensions.Worker
+    vim.keymap.set("n", "<leader>9ws", Worker.set_work, { desc = "99 set work" })
+    vim.keymap.set("n", "<leader>9ww", Worker.search, { desc = "99 work search" })
+  end,
+}
+```
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
+You now know the core workflows of 99. Experiment with:
 
-<CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
-</CardGroup>
+- Creating custom rule files (SKILL.md) for domain-specific context
+- Setting up predefined prompts for your common tasks
+- Using Worker to track larger features
+- Switching between providers to find what works best for your use case
 
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+99 is in active development. Join the discussion on [GitHub](https://github.com/ThePrimeagen/99) to follow progress and share feedback.
 </Note>

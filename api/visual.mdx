@@ -1,0 +1,86 @@
+---
+title: "visual()"
+description: "Transform selected text using AI"
+---
+
+## Overview
+
+Takes your current visual selection and sends it along with the prompt provided, then replaces your visual selection with the AI-generated results.
+
+## Signature
+
+```lua
+function _99.visual(opts?: _99.ops.Opts): _99.TraceID
+```
+
+## Parameters
+
+<ParamField path="opts" type="_99.ops.Opts" optional>
+  Visual operation options
+  
+  <Expandable title="properties">
+    <ParamField path="additional_prompt" type="string" optional>
+      The instruction prompt for transforming the selection. If not provided, a prompt window will be opened for input.
+    </ParamField>
+    
+    <ParamField path="additional_rules" type="_99.Agents.Rule[]" optional>
+      Additional agent rules to apply during the transformation. Each rule can be:
+      - A string path that will be expanded with `vim.fn.expand()`
+      - An object with `name` and `path` properties
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Returns
+
+<ResponseField name="trace_id" type="_99.TraceID">
+  A unique trace ID (number) for tracking this visual request
+</ResponseField>
+
+## Example
+
+```lua
+local _99 = require("99")
+
+-- Interactive visual mode transformation with prompt window
+-- Note: Use visual mode only to avoid using stale selections
+vim.keymap.set("v", "<leader>9v", function()
+  _99.visual()
+end)
+
+-- Programmatic transformation with explicit prompt
+vim.keymap.set("v", "<leader>9r", function()
+  _99.visual({
+    additional_prompt = "Refactor this code to be more readable",
+  })
+end)
+
+-- With custom rules
+vim.keymap.set("v", "<leader>9t", function()
+  _99.visual({
+    additional_prompt = "Add comprehensive tests for this function",
+    additional_rules = {
+      { name = "testing", path = "~/.config/99/rules/testing/SKILL.md" },
+    },
+  })
+end)
+```
+
+## Behavior
+
+1. Captures the current visual selection range
+2. If `additional_prompt` is provided, the transformation executes immediately
+3. If `additional_prompt` is not provided, a prompt capture window opens where you can:
+   - Enter your transformation instructions
+   - Reference rules with `#rule_name` syntax
+   - Reference files with `@file_path` syntax (if completion is enabled)
+4. The AI-generated result replaces the original selection in the buffer
+
+## Notes
+
+- **Important**: Set the keymap to visual mode (`"v"`) only to avoid accidentally using a stale visual selection
+- The function uses whatever the last visual selection was, so always make a fresh selection before calling
+- Returns immediately with a trace ID for tracking the async operation
+- Uses the configured provider (default: OpenCodeProvider)
+- Agent rules in `additional_rules` are automatically expanded if they contain shell patterns
+- The original selection can be recovered with undo (`u`) if the result is not satisfactory

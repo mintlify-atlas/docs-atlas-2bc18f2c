@@ -1,0 +1,92 @@
+---
+title: "_99.InFlight.Opts"
+description: "Configuration for in-flight request status window"
+---
+
+Configuration for the in-flight request spinner and status window that appears while requests are being processed.
+
+<Note>
+  This type is primarily used for testing and controlling timing behavior. Most users won't need to configure these options.
+</Note>
+
+## Fields
+
+<ParamField path="enable" type="boolean" default="true">
+  Whether to enable the in-flight status window.
+
+  Set to `false` to disable the spinner entirely.
+
+  ```lua
+  _99.setup({
+    in_flight_options = {
+      enable = false,
+    },
+  })
+  ```
+</ParamField>
+
+<ParamField path="in_flight_interval" type="number" default="100">
+  Frequency in milliseconds to check whether the status window should be displayed or removed.
+
+  Lower values make the window more responsive but consume more resources.
+
+  ```lua
+  _99.setup({
+    in_flight_options = {
+      in_flight_interval = 200,  -- Check every 200ms
+    },
+  })
+  ```
+</ParamField>
+
+<ParamField path="throbber_opts" type="_99.Throbber.Opts">
+  Options for the animated throbber in the status window. See [Throbber Options](#throbber-options) below.
+</ParamField>
+
+## Throbber Options
+
+The `throbber_opts` field accepts a `_99.Throbber.Opts` object:
+
+<ParamField path="throb_time" type="number">
+  Duration in milliseconds for the throbber animation cycle.
+</ParamField>
+
+<ParamField path="cooldown_time" type="number">
+  Cooldown duration in milliseconds between animation cycles.
+</ParamField>
+
+<ParamField path="tick_time" type="number">
+  Tick interval in milliseconds for the throbber animation frames.
+</ParamField>
+
+## Example
+
+```lua
+local _99 = require("99")
+
+_99.setup({
+  in_flight_options = {
+    enable = true,
+    in_flight_interval = 100,
+    throbber_opts = {
+      throb_time = 1000,
+      cooldown_time = 500,
+      tick_time = 50,
+    },
+  },
+})
+```
+
+## Status Window Display
+
+The status window appears in the top-left corner when requests are active and shows:
+- Animated spinner
+- Number of active requests
+- Operation types (search, visual, vibe, etc.)
+
+Example display:
+```
+⠋ requests(2) ⠋
+search
+visual
+```

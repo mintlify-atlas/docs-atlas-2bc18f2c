@@ -1,0 +1,445 @@
+---
+title: Debugging and Logs
+description: How to debug issues and view logs in 99
+---
+
+## Viewing Logs
+
+99 provides built-in log viewing for debugging requests:
+
+```lua
+vim.keymap.set("n", "<leader>9l", function()
+  require("99").view_logs()
+end)
+```
+
+<Steps>
+  <Step title="Trigger view_logs">
+    Call the function from your keybinding or command line:
+    ```lua
+    :lua require("99").view_logs()
+    ```
+  </Step>
+  
+  <Step title="Select a request">
+    A selection window shows all requests from your history.
+    Navigate and press `<CR>` to view logs for that request.
+  </Step>
+  
+  <Step title="Review logs">
+    Logs are displayed in a full-screen message window showing:
+    - Request initialization
+    - Prompt content
+    - Provider interactions
+    - Response processing
+    - Errors and warnings
+  </Step>
+</Steps>
+
+From `lua/99/init.lua:367-377`:
+
+```lua
+function _99.view_logs()
+  local requests = _99_state.tracking.history
+  local str_requests = Tracking.to_selectable_list(requests)
+  select_window(str_requests, function(idx)
+    local r = requests[idx]
+    local logs = Logger.logs_by_id(r.xid)
+    if logs == nil then
+      logs = { "No logs found for request: " .. r.xid }
+    end
+    Window.display_full_screen_message(logs)
+  end)
+end
+```
+
+## Logger Configuration
+
+Configure logging behavior in your setup:
+
+### Log Levels
+
+```lua
+local _99 = require("99")
+
+_99.setup({
+  logger = {
+    level = _99.DEBUG,  -- Most verbose
+  },
+})
+```
+
+Available levels:
+- `_99.DEBUG` - Detailed debugging information
+- `_99.INFO` - General informational messages
+- `_99.WARN` - Warning messages
+- `_99.ERROR` - Error messages
+- `_99.FATAL` - Critical failures
+
+### File Logging
+
+Write logs to a file for persistent debugging:
+
+```lua
+local cwd = vim.uv.cwd()
+local basename = vim.fs.basename(cwd)
+
+_99.setup({
+  logger = {
+    level = _99.DEBUG,
+    type = "file",
+    path = "/tmp/" .. basename .. ".99.debug",
+    print_on_error = true,
+  },
+})
+```
+
+**Logger Type Options:**
+- `"file"` - Write to file at `path`
+- `"print"` - Print to console
+- `"void"` - Discard logs (minimal overhead)
+
+<Note>
+File logging is recommended for reporting bugs. It persists across sessions and includes full request traces.
+</Note>
+
+### Print on Error
+
+Automatically print errors to the console:
+
+```lua
+_99.setup({
+  logger = {
+    print_on_error = true,
+  },
+})
+```
+
+Errors will be displayed in Neovim even when using file logging.
+
+### Max Requests Cached
+
+Limit how many request logs are kept in memory:
+
+```lua
+_99.setup({
+  logger = {
+    max_requests_cached = 50,
+  },
+})
+```
+
+Older requests are dropped when this limit is reached.
+
+## Reporting Bugs
+
+To report a bug, you need to provide full debug logs:
+
+<Steps>
+  <Step title="Enable file logging">
+    Configure 99 with file logging:
+    ```lua
+    local cwd = vim.uv.cwd()
+    local basename = vim.fs.basename(cwd)
+    
+    _99.setup({
+      logger = {
+        level = _99.DEBUG,
+        path = "/tmp/" .. basename .. ".99.debug",
+        print_on_error = true,
+      },
+    })
+    ```
+  </Step>
+  
+  <Step title="Reproduce the issue">
+    Trigger the operation that's failing.
+  </Step>
+  
+  <Step title="View logs">
+    Use `:lua require("99").view_logs()` to view the most recent logs.
+  </Step>
+  
+  <Step title="Copy log file">
+    Retrieve the log file from the path you configured:
+    ```bash
+    cat /tmp/yourproject.99.debug
+    ```
+  </Step>
+  
+  <Step title="Sanitize secrets">
+    **IMPORTANT:** Remove sensitive information from logs:
+    - API keys
+    - Authentication tokens  
+    - Private file paths
+    - Proprietary code
+    
+    The `query` field often contains sensitive data.
+  </Step>
+  
+  <Step title="Submit issue">
+    Open an issue with:
+    - Description of the problem
+    - Steps to reproduce
+    - Sanitized log file
+    - Your 99 configuration
+  </Step>
+</Steps>
+
+<Warning>
+**Security Notice:** Log files may contain sensitive information from your prompts and codebase. Always review and sanitize logs before sharing.
+</Warning>
+
+## Common Issues
+
+### No Logs Found
+
+If `view_logs()` shows "No logs found for request":
+
+1. Check logger is configured:
+   ```lua
+   _99.setup({
+     logger = {
+       level = _99.DEBUG,
+     },
+   })
+   ```
+
+2. Verify request completed (check tracking):
+   ```lua
+   :lua print(vim.inspect(require("99").__get_state().tracking.history))
+   ```
+
+3. Increase `max_requests_cached` if you have many requests
+
+### Empty Log Output
+
+If logs are empty or minimal:
+
+1. Set log level to `_99.DEBUG`
+2. Enable file logging with a valid path
+3. Check file permissions on log path
+4. Verify disk space is available
+
+### Request Not in History
+
+If a request doesn't appear in history:
+
+1. Request may still be in progress (check spinner)
+2. Request may have been cancelled
+3. Request may have failed during initialization
+4. Check `display_errors` configuration:
+   ```lua
+   _99.setup({
+     display_errors = true,
+   })
+   ```
+
+## Debugging Workflows
+
+### Debug Search Not Finding Results
+
+<Tabs>
+  <Tab title="Check Prompt">
+    View logs to see the actual prompt sent:
+    ```lua
+    :lua require("99").view_logs()
+    ```
+    Look for the `prompt` or `user_prompt` field.
+  </Tab>
+  
+  <Tab title="Check Provider">
+    Verify your provider is working:
+    ```lua
+    :lua print(require("99").get_provider()._get_default_model())
+    ```
+  </Tab>
+  
+  <Tab title="Check Rules">
+    View loaded rules:
+    ```lua
+    :lua require("99").info()
+    ```
+  </Tab>
+  
+  <Tab title="Check Response">
+    Look for the AI response in logs. Empty responses may indicate:
+    - Provider issues
+    - Invalid prompts
+    - API errors
+  </Tab>
+</Tabs>
+
+### Debug Visual Replacement Failing
+
+<Tabs>
+  <Tab title="Check Marks">
+    From `lua/99/ops/over-range.lua:67-74`, invalid marks cause failures:
+    ```lua
+    local valid = top_mark:is_valid() and bottom_mark:is_valid()
+    if not valid then
+      logger:fatal(
+        "the original visual_selection has been destroyed"
+      )
+    end
+    ```
+    Don't delete the selection during the request.
+  </Tab>
+  
+  <Tab title="Check Response">
+    From `lua/99/ops/over-range.lua:76-79`, empty responses abort:
+    ```lua
+    if vim.trim(response) == "" then
+      print("response was empty, visual replacement aborted")
+    end
+    ```
+  </Tab>
+  
+  <Tab title="Check Status Markers">
+    If status markers aren't showing, check:
+    ```lua
+    _99_state.ai_stdout_rows
+    ```
+    Set to > 1 to enable streaming display.
+  </Tab>
+</Tabs>
+
+### Debug Provider Issues
+
+Test your provider configuration:
+
+```lua
+-- Get current provider
+local provider = require("99").get_provider()
+print(vim.inspect(provider))
+
+-- Get current model  
+local model = require("99").get_model()
+print("Current model:", model)
+
+-- Test provider CLI
+-- For OpenCode:
+vim.fn.system("opencode --version")
+
+-- For Claude Code:
+vim.fn.system("claude --version")
+```
+
+## Advanced Debugging
+
+### Enable Debug Mode Programmatically
+
+```lua
+require("99").__debug()
+```
+
+This sets logging to DEBUG level without reloading config.
+
+### Access Internal State
+
+<Warning>
+Internal APIs are not stable and may change. Use only for debugging.
+</Warning>
+
+```lua
+local state = require("99").__get_state()
+
+-- View tracking info
+print(vim.inspect(state.tracking.history))
+
+-- View active requests
+print("Active requests:", state:active_request_count())
+
+-- View rules
+print(vim.inspect(state.rules))
+
+-- View model
+print("Model:", state.model)
+```
+
+### Stop All Requests
+
+If requests are stuck:
+
+```lua
+vim.keymap.set("n", "<leader>9x", function()
+  require("99").stop_all_requests()
+end)
+```
+
+This kills underlying provider processes and discards results.
+
+### Clear History
+
+Clear all cached requests:
+
+```lua
+vim.keymap.set("n", "<leader>9c", function()
+  require("99").clear_previous_requests()
+end)
+```
+
+## Performance Debugging
+
+### Check Request Count
+
+```lua
+local state = require("99").__get_state()
+print("Active requests:", state:active_request_count())
+print("Completed requests:", state.tracking:completed())
+```
+
+### Monitor In-Flight Requests
+
+Configure in-flight options for better visibility:
+
+```lua
+_99.setup({
+  in_flight_options = {
+    enable = true,
+    in_flight_interval = 100,  -- Check every 100ms
+  },
+})
+```
+
+You'll see a spinner in the top-left when requests are active.
+
+### File Completion Performance
+
+If file completion is slow:
+
+```lua
+_99.setup({
+  completion = {
+    files = {
+      max_file_size = 51200,   -- Reduce from 102400
+      max_files = 2000,         -- Reduce from 5000
+      exclude = { 
+        ".env", "node_modules", ".git", "dist", "build",
+        "*.log", "*.min.js", "*.map"
+      },
+    },
+  },
+})
+```
+
+## Tips
+
+<Note>
+**Debugging Best Practices:**
+- Always enable DEBUG logging when troubleshooting
+- Use file logging for persistent traces
+- Sanitize logs before sharing
+- Check provider CLI is installed and working
+- Use `view_logs()` to inspect each request
+- Stop stuck requests with `stop_all_requests()`
+</Note>
+
+<Warning>
+**Common Mistakes:**
+- Forgetting to sanitize secrets from logs
+- Not enabling DEBUG level for bug reports
+- Deleting visual selections during requests
+- Using invalid log file paths
+- Not checking provider is installed
+</Warning>

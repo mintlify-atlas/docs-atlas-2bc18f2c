@@ -1,0 +1,130 @@
+---
+title: Introduction
+description: AI-powered Neovim plugin that augments your coding workflow with intelligent agentic capabilities
+---
+
+# Welcome to 99
+
+The AI client that Neovim deserves, built by those that still enjoy to code.
+
+99 is an agentic workflow designed to meld your programming ability with the power of LLMs. Instead of replacing you, it augments your development process with intelligent search, code transformation, and contextual assistance.
+
+## Why 99?
+
+99 takes a different approach to AI-assisted coding. While other tools try to replace traditional coding, 99 enhances it. You maintain control while leveraging AI to handle repetitive tasks, search codebases semantically, and transform code intelligently.
+
+<CardGroup cols={2}>
+  <Card title="Semantic search" icon="magnifying-glass">
+    Search your codebase with natural language and get results in your quickfix list
+  </Card>
+  <Card title="Visual transformations" icon="wand-magic-sparkles">
+    Select code and transform it with AI-powered edits that understand context
+  </Card>
+  <Card title="Work tracking" icon="list-check">
+    Define work items and let AI help you track what's left to complete
+  </Card>
+  <Card title="Multiple providers" icon="cloud">
+    Support for OpenCode, Claude Code, Cursor Agent, Kiro, and Gemini CLI
+  </Card>
+</CardGroup>
+
+## Key features
+
+### Agentic workflows
+
+99 focuses on two primary workflows:
+
+**Search** - Perform semantic searches across your project. Ask questions in natural language and get precise locations with explanatory notes directly in your quickfix list.
+
+```lua
+vim.keymap.set("n", "<leader>9s", function()
+  require("99").search()
+end)
+```
+
+**Visual** - Select code and transform it with AI assistance. Your selection is replaced with AI-generated improvements based on your prompt.
+
+```lua
+vim.keymap.set("v", "<leader>9v", function()
+  require("99").visual()
+end)
+```
+
+### Smart completions
+
+When prompting, reference rules and files to add context:
+
+- `#` references rules — type `#` to autocomplete from your configured rule directories
+- `@` references files — type `@` to fuzzy-search project files (respects .gitignore)
+
+### Flexible providers
+
+Switch between AI providers on the fly:
+
+<CodeGroup>
+```lua OpenCode (default)
+require("99").setup({
+  provider = require("99").Providers.OpenCodeProvider,
+  model = "opencode/claude-sonnet-4-5",
+})
+```
+
+```lua Claude Code
+require("99").setup({
+  provider = require("99").Providers.ClaudeCodeProvider,
+  model = "claude-sonnet-4-5",
+})
+```
+
+```lua Cursor Agent
+require("99").setup({
+  provider = require("99").Providers.CursorAgentProvider,
+  model = "sonnet-4.5",
+})
+```
+</CodeGroup>
+
+### Extensions
+
+**Worker** - Track work items and search for what's left to complete:
+
+```lua
+local Worker = require("99").Extensions.Worker
+
+-- Set your current work item
+Worker.set_work({ description = "Implement user authentication" })
+
+-- Search for remaining tasks
+Worker.search()
+```
+
+**Telescope/fzf-lua** - Switch models and providers without restarting:
+
+```lua
+-- Model selector
+vim.keymap.set("n", "<leader>9m", function()
+  require("99.extensions.telescope").select_model()
+end)
+
+-- Provider selector
+vim.keymap.set("n", "<leader>9p", function()
+  require("99.extensions.telescope").select_provider()
+end)
+```
+
+## Project status
+
+<Warning>
+99 is currently in beta. APIs may change, though they're stabilizing. Prompts are being continuously improved.
+</Warning>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Get 99 set up in your Neovim configuration
+  </Card>
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Start using 99 in minutes with practical examples
+  </Card>
+</CardGroup>

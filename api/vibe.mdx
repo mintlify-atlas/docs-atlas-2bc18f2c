@@ -1,0 +1,85 @@
+---
+title: "vibe()"
+description: "Start an AI-powered vibe session for code exploration"
+---
+
+## Overview
+
+Asks the configured provider (OpenCode or alternative) to perform a vibe session. Vibe sessions are useful for exploratory code analysis and getting AI-powered insights about your codebase.
+
+## Signature
+
+```lua
+function _99.vibe(opts?: _99.ops.Opts): _99.TraceID | nil
+```
+
+## Parameters
+
+<ParamField path="opts" type="_99.ops.Opts" optional>
+  Vibe operation options
+  
+  <Expandable title="properties">
+    <ParamField path="additional_prompt" type="string" optional>
+      The vibe session prompt/question. If not provided, a prompt window will be opened for input.
+    </ParamField>
+    
+    <ParamField path="additional_rules" type="_99.Agents.Rule[]" optional>
+      Additional agent rules to apply during the vibe session. Each rule can be:
+      - A string path that will be expanded with `vim.fn.expand()`
+      - An object with `name` and `path` properties
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Returns
+
+<ResponseField name="trace_id" type="_99.TraceID | nil">
+  A unique trace ID (number) for tracking this vibe request, or `nil` if the operation was cancelled
+</ResponseField>
+
+## Example
+
+```lua
+local _99 = require("99")
+
+-- Interactive vibe session with prompt window
+vim.keymap.set("n", "<leader>9v", function()
+  _99.vibe()
+end)
+
+-- Programmatic vibe session with explicit prompt
+local trace_id = _99.vibe({
+  additional_prompt = "Explain the architecture of the authentication system",
+})
+
+if trace_id then
+  print("Vibe session started with trace ID:", trace_id)
+end
+
+-- Vibe session with custom rules for context
+_99.vibe({
+  additional_prompt = "How does the state management work?",
+  additional_rules = {
+    { name = "architecture", path = "~/.config/99/rules/arch/SKILL.md" },
+  },
+})
+```
+
+## Behavior
+
+1. If `additional_prompt` is provided, the vibe session executes immediately
+2. If `additional_prompt` is not provided, a prompt capture window opens where you can:
+   - Enter your question or exploration prompt
+   - Reference rules with `#rule_name` syntax
+   - Reference files with `@file_path` syntax (if completion is enabled)
+3. Results are populated into Neovim's quickfix list
+4. Use `:copen` to view results or use `_99.open()` to select and view past vibe sessions
+
+## Notes
+
+- Vibe sessions are designed for exploratory analysis and understanding code
+- Returns immediately with a trace ID for tracking the async operation
+- Results can be viewed later using `_99.open()`
+- Uses the configured provider (default: OpenCodeProvider)
+- Agent rules in `additional_rules` are automatically expanded if they contain shell patterns
+- The vibe session results appear in the quickfix list, similar to search results

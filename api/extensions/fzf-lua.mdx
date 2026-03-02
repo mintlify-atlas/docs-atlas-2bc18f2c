@@ -1,0 +1,104 @@
+---
+title: fzf-lua Extension API
+description: fzf-lua integration for model and provider selection in the 99 plugin
+---
+
+The fzf-lua extension provides an interactive UI for selecting AI models and providers using [fzf-lua](https://github.com/ibhagwan/fzf-lua).
+
+## Requirements
+
+This extension requires fzf-lua to be installed. If fzf-lua is not available, the functions will display an error notification and return early.
+
+## Functions
+
+### select_model
+
+```lua
+function select_model(provider?: _99.Providers.BaseProvider): nil
+```
+
+Opens an fzf-lua picker to select an AI model for the current or specified provider. The picker shows all available models with the current model at the top of the list.
+
+<ParamField path="provider" type="_99.Providers.BaseProvider | nil">
+  Optional provider to select a model for. If not specified, uses the current active provider.
+</ParamField>
+
+**Example:**
+
+```lua
+local fzf_ext = require("99.extensions.fzf_lua")
+
+-- Select model for current provider
+fzf_ext.select_model()
+
+-- Select model for specific provider
+local openai = require("99.providers.openai")
+fzf_ext.select_model(openai)
+```
+
+**Behavior:**
+- Opens an fzf-lua picker with all available models
+- Current model is promoted to the top of the list
+- Press `<CR>` to select a model
+- Selected model is applied immediately
+- Displays error notification if fzf-lua is not installed
+
+### select_provider
+
+```lua
+function select_provider(): nil
+```
+
+Opens an fzf-lua picker to select an AI provider. The picker shows all configured providers with the current provider at the top of the list.
+
+**Example:**
+
+```lua
+local fzf_ext = require("99.extensions.fzf_lua")
+
+fzf_ext.select_provider()
+```
+
+**Behavior:**
+- Opens an fzf-lua picker with all configured providers
+- Current provider is promoted to the top of the list
+- Press `<CR>` to select a provider
+- Selected provider is applied immediately
+- Displays error notification if fzf-lua is not installed
+
+## Integration
+
+The fzf-lua extension uses `99.extensions.pickers` utilities for:
+- Retrieving available models and providers
+- Handling selection callbacks
+- Managing provider state
+
+This ensures consistent behavior across different picker implementations (Telescope, fzf-lua, etc.).
+
+## Differences from Telescope Extension
+
+While the fzf-lua extension provides the same functionality as the Telescope extension, there are some UX differences:
+
+- **Current item placement**: fzf-lua promotes the current selection to the top of the list, while Telescope highlights it in its original position
+- **Keybindings**: Uses fzf-lua's default keybindings instead of Telescope's
+- **Performance**: fzf-lua may be faster for very large lists
+
+## Usage with Commands
+
+You can create custom commands to quickly access these functions:
+
+```lua
+vim.api.nvim_create_user_command("NinetyNineModel", function()
+  require("99.extensions.fzf_lua").select_model()
+end, {})
+
+vim.api.nvim_create_user_command("NinetyNineProvider", function()
+  require("99.extensions.fzf_lua").select_provider()
+end, {})
+```
+
+Then use:
+```vim
+:NinetyNineModel
+:NinetyNineProvider
+```

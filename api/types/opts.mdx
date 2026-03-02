@@ -1,0 +1,62 @@
+---
+title: Opts
+description: Configuration options for 99 operations including search, visual, and vibe
+---
+
+## _99.ops.Opts
+
+The base options type used throughout all interactions with 99, including `search()`, `visual()`, and `vibe()`.
+
+<ParamField path="additional_prompt" type="string" optional>
+  Provides a prompt directly without requiring user input. This enables defining actions based on keymaps.
+  
+  When provided, the prompt window will not appear and the operation will execute immediately.
+</ParamField>
+
+<ParamField path="additional_rules" type="_99.Agents.Rule[]" optional>
+  Extra rules/skills to inject into the request context. Use this to provide additional context from skill files.
+  
+  For example, if you have a skill called "cloudflare", you can provide its rule and the content will be injected into your request.
+</ParamField>
+
+### Example
+
+```lua
+-- Auto-debug remap that runs tests and diagnoses failures
+vim.keymap.set("n", "<leader>9d", function()
+  _99.search({
+    additional_prompt = [[
+run `make test` and debug the test failures and provide me a comprehensive set of steps where
+the tests are breaking ]],
+  })
+end)
+```
+
+This kicks off a search job that runs your tests in the background, diagnoses failures, and transfers search results into a quickfix list.
+
+### Example with Additional Rules
+
+```lua
+-- Include a custom skill when performing a search
+_99.search({
+  additional_prompt = "Find all API endpoints that handle authentication",
+  additional_rules = {
+    { name = "cloudflare", path = "~/skills/cloudflare/SKILL.md" },
+  },
+})
+```
+
+## _99.ops.SearchOpts
+
+Extends `_99.ops.Opts` with search-specific options.
+
+Currently has no additional properties beyond those inherited from `_99.ops.Opts`. Reserved for future search-specific behavior tweaks.
+
+### Example
+
+```lua
+-- Basic search operation
+_99.search({
+  additional_prompt = "Find all functions that call the database",
+})
+```

@@ -1,0 +1,110 @@
+---
+title: "_99.Logger.Options"
+description: "Configuration for the 99 logger system"
+---
+
+Logger configuration for debugging and tracing requests. Useful for reporting bugs and understanding request flow.
+
+## Fields
+
+<ParamField path="level" type="number">
+  The minimum logging level to record. Available levels:
+  - `_99.DEBUG` - Most verbose, includes all logs
+  - `_99.INFO` - Informational messages
+  - `_99.WARN` - Warning messages
+  - `_99.ERROR` - Error messages only
+  - `_99.FATAL` - Fatal errors only
+
+  ```lua
+  _99.setup({
+    logger = {
+      level = _99.DEBUG,
+    },
+  })
+  ```
+</ParamField>
+
+<ParamField path="type" type='"print" | "void" | "file"'>
+  The output sink for logs:
+  - `"print"` - Print logs to stdout
+  - `"file"` - Write logs to a file (requires `path` to be set)
+  - `"void"` - Discard all logs (default)
+
+  ```lua
+  _99.setup({
+    logger = {
+      type = "file",
+      path = "/tmp/99.debug",
+    },
+  })
+  ```
+</ParamField>
+
+<ParamField path="path" type="string">
+  File path for logging when `type = "file"`. Required if using file logging.
+
+  The logger will create the parent directory if it doesn't exist.
+
+  ```lua
+  local cwd = vim.uv.cwd()
+  local basename = vim.fs.basename(cwd)
+  _99.setup({
+    logger = {
+      type = "file",
+      path = "/tmp/" .. basename .. ".99.debug",
+    },
+  })
+  ```
+</ParamField>
+
+<ParamField path="print_on_error" type="boolean" default="false">
+  Whether to print error-level logs to stdout even when using file or void sinks.
+
+  Useful for surfacing errors without full debug logging.
+
+  ```lua
+  _99.setup({
+    logger = {
+      level = _99.DEBUG,
+      path = "/tmp/99.debug",
+      print_on_error = true,
+    },
+  })
+  ```
+</ParamField>
+
+<ParamField path="max_requests_cached" type="number" default="5">
+  Maximum number of request logs to keep in memory cache.
+
+  Older logs are evicted when the cache exceeds this limit.
+</ParamField>
+
+## Example
+
+```lua
+local _99 = require("99")
+local cwd = vim.uv.cwd()
+local basename = vim.fs.basename(cwd)
+
+_99.setup({
+  logger = {
+    level = _99.DEBUG,
+    type = "file",
+    path = "/tmp/" .. basename .. ".99.debug",
+    print_on_error = true,
+    max_requests_cached = 10,
+  },
+})
+```
+
+## Viewing Logs
+
+To view logs for previous requests, use:
+
+```lua
+vim.keymap.set("n", "<leader>9l", function()
+  require("99").view_logs()
+end)
+```
+
+This opens a selection window where you can choose which request's logs to view.

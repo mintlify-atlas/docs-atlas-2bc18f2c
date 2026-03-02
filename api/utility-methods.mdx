@@ -1,0 +1,175 @@
+---
+title: "Utility Methods"
+description: "Helper functions for managing 99 requests and viewing results"
+---
+
+## Overview
+
+Utility methods for managing the lifecycle of 99 requests, viewing logs, and accessing previous results.
+
+---
+
+## open()
+
+Opens a selection window to choose from past successful interactions and display their contents.
+
+### Signature
+
+```lua
+function _99.open(): nil
+```
+
+### Parameters
+
+None
+
+### Returns
+
+`nil`
+
+### Behavior
+
+1. Displays a selection window with all successful past requests
+2. Upon selection:
+   - **Search/Vibe operations**: Opens the quickfix list with results
+   - **Tutorial operations**: Opens the tutorial window
+   - **Visual operations**: Currently not supported (planned feature)
+
+### Example
+
+```lua
+local _99 = require("99")
+
+vim.keymap.set("n", "<leader>9o", function()
+  _99.open()
+end)
+```
+
+---
+
+## view_logs()
+
+View logs for any request in the history. Opens a selection window where you can choose a request and view its detailed logs.
+
+### Signature
+
+```lua
+function _99.view_logs(): nil
+```
+
+### Parameters
+
+None
+
+### Returns
+
+`nil`
+
+### Behavior
+
+1. Displays a selection window with all requests in history
+2. Upon selection, displays the logs for that request in a full-screen window
+3. If no logs are found for the selected request, displays: `"No logs found for request: <trace_id>"`
+
+### Example
+
+```lua
+local _99 = require("99")
+
+vim.keymap.set("n", "<leader>9l", function()
+  _99.view_logs()
+end)
+```
+
+### Notes
+
+- Useful for debugging and understanding what happened during a request
+- Logs are stored per trace ID
+- Works with all request types (search, vibe, visual, tutorial)
+
+---
+
+## stop_all_requests()
+
+Stops all in-flight requests immediately. The underlying process will be killed (e.g., OpenCode) and any results will be discarded.
+
+### Signature
+
+```lua
+function _99.stop_all_requests(): nil
+```
+
+### Parameters
+
+None
+
+### Returns
+
+`nil`
+
+### Behavior
+
+- Terminates all active AI provider processes
+- Discards any partial results
+- Clears the in-flight request tracking
+- Does not affect request history
+
+### Example
+
+```lua
+local _99 = require("99")
+
+-- Cancel all in-flight requests
+vim.keymap.set("n", "<leader>9x", function()
+  _99.stop_all_requests()
+end)
+```
+
+### Notes
+
+- Useful when you've made a request you want to cancel
+- Automatically called on `VimLeavePre` event to clean up before Neovim exits
+- Does not remove requests from history, only stops active ones
+
+---
+
+## clear_previous_requests()
+
+Clears all previous search and visual operation history.
+
+### Signature
+
+```lua
+function _99.clear_previous_requests(): nil
+```
+
+### Parameters
+
+None
+
+### Returns
+
+`nil`
+
+### Behavior
+
+- Removes all completed requests from history
+- Clears the tracking state
+- Does not affect currently in-flight requests
+
+### Example
+
+```lua
+local _99 = require("99")
+
+-- Clear request history
+vim.keymap.set("n", "<leader>9c", function()
+  _99.clear_previous_requests()
+end)
+```
+
+### Notes
+
+- Use this to clean up your request history
+- Useful when you want to start fresh
+- Does not delete log files, only clears in-memory tracking

@@ -1,0 +1,150 @@
+---
+title: "_99.Completion"
+description: "Configuration for prompt buffer completions"
+---
+
+Configuration for `#rules` and `@files` autocompletion in the prompt buffer.
+
+## Fields
+
+<ParamField path="source" type='"cmp" | "blink" | "native"'>
+  The completion engine to use:
+  - `"native"` - Built-in Neovim completion (default)
+  - `"cmp"` - [nvim-cmp](https://github.com/hrsh7th/nvim-cmp)
+  - `"blink"` - [blink.cmp](https://github.com/Saghen/blink.cmp)
+
+  ```lua
+  _99.setup({
+    completion = {
+      source = "cmp",
+    },
+  })
+  ```
+</ParamField>
+
+<ParamField path="custom_rules" type="string[]">
+  List of directories containing custom SKILL.md files for `#rules` completion.
+
+  Expected format: `/path/to/dir/<skill_name>/SKILL.md`
+
+  ```lua
+  _99.setup({
+    completion = {
+      custom_rules = {
+        "scratch/custom_rules/",
+      },
+    },
+  })
+  ```
+
+  **Example:**
+  ```
+  Input Path:
+    "scratch/custom_rules/"
+
+  Output Rules:
+    {path = "scratch/custom_rules/vim/SKILL.md", name = "vim"},
+    {path = "scratch/custom_rules/lua/SKILL.md", name = "lua"},
+    ...
+  ```
+</ParamField>
+
+<ParamField path="files" type="_99.Files.Config">
+  Configuration for `@file` completion. See [File Configuration](#file-configuration) below.
+</ParamField>
+
+## File Configuration
+
+The `files` field accepts a `_99.Files.Config` object with the following optional fields:
+
+<ParamField path="enabled" type="boolean" default="true">
+  Whether to enable `@file` completions.
+</ParamField>
+
+<ParamField path="max_file_size" type="number" default="102400">
+  Maximum file size in bytes. Files larger than this are excluded from completion and resolution.
+</ParamField>
+
+<ParamField path="max_files" type="number" default="5000">
+  Maximum number of files to discover for completion.
+</ParamField>
+
+<ParamField path="exclude" type="string[]">
+  Patterns to exclude from file discovery. Supports glob-style wildcards.
+
+  Default exclusions:
+  ```lua
+  {
+    ".env",
+    ".env.*",
+    "node_modules",
+    ".git",
+    "dist",
+    "build",
+    "*.log",
+    ".DS_Store",
+    "tmp",
+    ".cursor",
+  }
+  ```
+
+  ```lua
+  _99.setup({
+    completion = {
+      files = {
+        exclude = { ".env", ".env.*", "node_modules", ".git", "*.secret" },
+      },
+    },
+  })
+  ```
+</ParamField>
+
+### File Discovery
+
+- **In git repos**: Uses `git ls-files` which automatically respects `.gitignore`
+- **Non-git repos**: Falls back to filesystem scanning with manual excludes
+- Both methods apply the configured `exclude` list on top of gitignore
+
+## Example
+
+```lua
+local _99 = require("99")
+
+_99.setup({
+  completion = {
+    -- Use nvim-cmp for completions
+    source = "cmp",
+
+    -- Custom rule directories
+    custom_rules = {
+      "scratch/custom_rules/",
+      "~/.config/99/rules/",
+    },
+
+    -- File completion config
+    files = {
+      enabled = true,
+      max_file_size = 102400,  -- 100 KB
+      max_files = 5000,
+      exclude = {
+        ".env",
+        ".env.*",
+        "node_modules",
+        ".git",
+        "dist",
+        "build",
+        "*.log",
+      },
+    },
+  },
+})
+```
+
+## Usage
+
+When prompting in the 99 buffer:
+
+- Type `#` to autocomplete rule files from configured rule directories
+- Type `@` to fuzzy-search project files
+
+Referenced content is automatically resolved and injected into the AI context.

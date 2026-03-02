@@ -1,0 +1,101 @@
+---
+title: fzf-lua Extension
+description: fzf-lua integration for provider and model selection
+---
+
+The fzf-lua extension provides a fast fuzzy-finder interface using [fzf-lua](https://github.com/ibhagwan/fzf-lua) for selecting AI providers and models.
+
+## Requirements
+
+<Card title="fzf-lua" icon="magnifying-glass">
+  This extension requires [ibhagwan/fzf-lua](https://github.com/ibhagwan/fzf-lua) to be installed.
+</Card>
+
+## Usage
+
+### Select Model
+
+Open an fzf-lua picker to select an AI model:
+
+```lua
+local fzf_ext = require("99.extensions.fzf_lua")
+
+-- Select model for current provider
+fzf_ext.select_model()
+
+-- Select model for specific provider
+local provider = require("99.providers.anthropic")
+fzf_ext.select_model(provider)
+```
+
+The picker displays:
+- All available models for the provider
+- Current model in the prompt
+- Current model at the top of the list for quick access
+
+### Select Provider
+
+Open an fzf-lua picker to select an AI provider:
+
+```lua
+fzf_ext.select_provider()
+```
+
+The picker displays:
+- All configured providers
+- Current provider in the prompt
+- Current provider at the top of the list for quick access
+
+## Example Keybindings
+
+```lua
+vim.keymap.set("n", "<leader>am", function()
+  require("99.extensions.fzf_lua").select_model()
+end, { desc = "99: Select AI Model" })
+
+vim.keymap.set("n", "<leader>ap", function()
+  require("99.extensions.fzf_lua").select_provider()
+end, { desc = "99: Select AI Provider" })
+```
+
+## API Reference
+
+### `select_model(provider?)`
+
+Opens an fzf-lua picker to select a model.
+
+<ParamField path="provider" type="_99.Providers.BaseProvider">
+  Optional provider instance. If not provided, uses the current provider.
+</ParamField>
+
+**fzf Actions:**
+- `<Enter>`: Select model and apply
+- `<C-c>` / `<Esc>`: Close picker without changes
+
+### `select_provider()`
+
+Opens an fzf-lua picker to select a provider.
+
+**fzf Actions:**
+- `<Enter>`: Select provider and apply
+- `<C-c>` / `<Esc>`: Close picker without changes
+
+## Implementation Details
+
+The extension uses:
+- `fzf-lua.fzf_exec()` for the picker interface
+- Custom action handlers for selection
+- Smart promotion of the current item to the top of the list
+
+<Tip>
+  Unlike the Telescope extension, fzf-lua promotes the current selection to the top of the list, making it immediately visible and accessible.
+</Tip>
+
+## Comparison with Telescope
+
+| Feature | fzf-lua | Telescope |
+|---------|---------|----------|
+| Current item position | Top of list | Default selection index |
+| Performance | Very fast | Fast |
+| Interface | fzf binary | Pure Lua |
+| Dependencies | fzf-lua + fzf | telescope.nvim |
